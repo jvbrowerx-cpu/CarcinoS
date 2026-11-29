@@ -28,6 +28,9 @@ Design notes (v3):
   • hr_value modulates within Phase III OS: HR ≤ 0.82 → A, HR > 0.82 → B.
   • hard_to_treat bumps Phase II results one tier when borderline.
   • PHASE_III_NEGATIVE always Tier B regardless of study_phase label.
+  • Any randomized trial with a negative primary result takes the negative-
+    trial path, whatever its gate tag (Nov 2026 fix after the NRG-LU002 miss).
+  • Watch-list floor: a randomized report of a WATCHED_TRIAL is never NOISE.
   • DE_ESCALATION treated as a positive signal if endpoint was met.
 """
 
@@ -59,6 +62,11 @@ _DEFAULT_TIER_B_SIGNAL_TYPES = frozenset({
 })
 
 
+# Study phases that count as randomized trial reports (used by the negative-
+# trial path and the watch-list floor).
+_RANDOMIZED_PHASES = frozenset({"phase3_rct", "phase2_rct"})
+
+
 def compute_tier(extracted: dict, qualifying_signal: str) -> str:
     """
     Compute the final tier from LLM-extracted structured fields.
@@ -71,13 +79,23 @@ def compute_tier(extracted: dict, qualifying_signal: str) -> str:
         "A" | "B" | "C" | "NOISE"
     """
 
+    phase        = extracted.get("study_phase", "other_or_unclear")
+    is_rct       = phase in _RANDOMIZED_PHASES
+    is_watched   = qualifying_signal == "WATCHED_TRIAL"
+
     # ── Reject gate ──────────────────────────────────────────────────────────
     # LLM's one judgment call: is this noise despite passing signal scoring?
+    # Exception (watch-list floor): the primary randomized report of a trial
+    # on the editor's watch list always reaches the review queue, at least as
+    # Horizon. The editor curated the watch list; the LLM does not get to
+    # silently discard those trials. Secondary analyses (observational etc.)
+    # that merely mention a watched trial can still be rejected.
     if extracted.get("reject_recommendation", False):
+        if is_watched and is_rct:
+            return "C"
         return "NOISE"
 
     # ── Extract fields ───────────────────────────────────────────────────────
-    phase        = extracted.get("study_phase", "other_or_unclear")
     ep_type      = extracted.get("primary_endpoint_type", "not_reported")
     ep_met       = extracted.get("primary_endpoint_met", False)
     direction    = extracted.get("effect_direction", "not_reported")
@@ -171,8 +189,20 @@ def compute_tier(extracted: dict, qualifying_signal: str) -> str:
     # Phase II negative → Tier C (Horizon): interesting but not definitive.
     #
     # The reject gate above already handled reject_recommendation=true.
-    if qualifying_signal == "NEGATIVE_TRIAL":
+    #
+    # Fix (Nov 2026, NRG-LU002 miss): this path used to run only when the
+    # deterministic gate tagged the paper NEGATIVE_TRIAL. Because the gate
+    # checks WATCHED_TRIAL first, a negative watched trial never got here and
+    # fell through every positive-only rule below to NOISE. Now any randomized
+    # trial whose primary result is negative takes this path, whatever its tag.
+    #
+    # Watched negative Phase II RCT → Tier B (Incremental): the editor put the
+    # trial on the watch list because its result matters either way. The
+    # editor can still promote it to Practice Impacting in the admin portal.
+    if qualifying_signal == "NEGATIVE_TRIAL" or (is_rct and direction == "negative"):
         if phase == "phase3_rct":
+            return "B"
+        if is_watched and phase == "phase2_rct":
             return "B"
         # Phase II negative → Horizon
         return "C"
@@ -285,6 +315,11 @@ def compute_tier(extracted: dict, qualifying_signal: str) -> str:
     if qualifying_signal == "REGULATORY_PHASE_II" and direction == "positive":
         return "C"
 
+    # Watch-list floor: a randomized report of a watched trial never ends as
+    # NOISE (inconclusive, not_reported, etc.) — it reaches the editor as Horizon.
+    if is_watched and is_rct:
+        return "C"
+
     # ── NOISE ────────────────────────────────────────────────────────────────
     return "NOISE"
 
@@ -294,10 +329,16 @@ def tier_rationale(extracted: dict, qualifying_signal: str, tier: str) -> str:
     One-line human-readable explanation of why this tier was assigned.
     Written to the admin portal for editor transparency.
     """
+    phase       = extracted.get("study_phase", "?")
+    is_rct      = phase in _RANDOMIZED_PHASES
+    is_watched  = qualifying_signal == "WATCHED_TRIAL"
+
     if extracted.get("reject_recommendation"):
+        if is_watched and is_rct and tier == "C":
+            return ("Tier C — watched trial kept despite LLM reject "
+                    "(watch-list floor); editor to review")
         return "LLM flagged as noise — reject_recommendation=true"
 
-    phase       = extracted.get("study_phase", "?")
     ep_type     = extracted.get("primary_endpoint_type", "?")
     ep_met      = extracted.get("primary_endpoint_met", False)
     direction   = extracted.get("effect_direction", "?")
@@ -319,7 +360,11 @@ def tier_rationale(extracted: dict, qualifying_signal: str, tier: str) -> str:
                     f"(stops adoption / invalidates standard / major safety action)")
         return f"Tier B — signal_type={signal_type} (default; elevates_to_practice_changing=false)"
 
-    if qualifying_signal == "NEGATIVE_TRIAL" or signal_type == "PHASE_III_NEGATIVE":
+    if (qualifying_signal == "NEGATIVE_TRIAL" or signal_type == "PHASE_III_NEGATIVE"
+            or (is_rct and direction == "negative")):
+        if tier == "B" and phase == "phase2_rct" and is_watched:
+            return (f"Tier B — negative randomized Phase II on watch list ({ep_type}); "
+                    f"editor to judge practice impact")
         if tier == "B":
             return f"Tier B — negative Phase III ({ep_type}); establishes what NOT to do"
         return f"Tier C — negative Phase II ({ep_type}); hypothesis-generating"
@@ -339,6 +384,11 @@ def tier_rationale(extracted: dict, qualifying_signal: str, tier: str) -> str:
     if tier == "B":
         return (f"Tier B — signal_type={signal_type}, {phase}, {ep_type}, "
                 f"direction={direction}, endpoint_met={ep_met}, p_sig={p_sig}{hr_str}")
+
+    if tier == "C" and is_watched and is_rct and not (
+            direction == "positive" or (hard and direction == "inconclusive")):
+        return (f"Tier C — watched trial (watch-list floor), {phase}, "
+                f"direction={direction}, endpoint_met={ep_met}; editor to review")
 
     if tier == "C":
         hard_note = ", hard-to-treat" if hard else ""

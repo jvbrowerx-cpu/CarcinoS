@@ -855,6 +855,15 @@ def run_site(
                             "tier": p2.final_tier_code,
                             "reason": sig.rejection_reason or "no_qualifying_signal",
                         })
+                # Name every paper Pass 2 discards, so a missed paper can be
+                # traced by searching the Actions log for its PMID or title.
+                if p2.final_tier_code == "NOISE":
+                    log.info(
+                        "[%s] pass2 NOISE: PMID %s qs=%s | %s | %s",
+                        site.code, cand.pmid or "-", sig.qualifying_signal,
+                        (p2.tier_rationale_text or "")[:160],
+                        (cand.title or "")[:100],
+                    )
                 if p2.final_tier_code in ("A", "B", "C"):
                     with alerts_lock:
                         alerts.append(AlertOutput(

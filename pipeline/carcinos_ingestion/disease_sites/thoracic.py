@@ -104,11 +104,10 @@ CONFIG = DiseaseSiteConfig(
         "LIBRETTO-431",       # Selpercatinib vs chemo ± pembrolizumab RET+ 1L
         # ADC / 2L
         "TROPION-Lung01",     # Dato-DXd vs docetaxel 2L advanced NSCLC
-        # Early-stage RT
-        "NRG-LU002",          # SBRT vs IMRT early-stage central/paracentral NSCLC
         # Mesothelioma
         "DREAM3R",            # Durvalumab + chemo mesothelioma
         # Oligometastatic SBRT
+        "NRG-LU002",          # Maintenance systemic therapy ± local consolidative therapy (SBRT/RT ± surgery), oligometastatic NSCLC (Phase II/III)
         "SABR-COMET",         # Phase II SBRT vs palliative care oligometastatic disease
         "AVATAR",             # Ablative treatment for oligometastatic NSCLC
     ),

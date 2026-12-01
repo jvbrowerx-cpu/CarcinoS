@@ -1808,6 +1808,14 @@
         user-select: none;
     }
     .site-check-label:hover { border-color: rgba(114,163,122,0.4); }
+    /* Email category choices (sign-up step 1) */
+    .cat-title { font-size: 14px; font-weight: 700; color: #fff; margin: 22px 0 4px; }
+    .cat-hint { font-size: 12.5px; color: rgba(255,255,255,0.5); margin: 0 0 10px; line-height: 1.45; }
+    .cat-opts { display: flex; flex-direction: column; gap: 8px; }
+    .cat-opts .site-check-label { align-items: flex-start; }
+    .cat-opts .site-check-box { margin-top: 2px; }
+    .cat-name { display: block; font-weight: 700; color: #fff; font-size: 13.5px; }
+    .cat-desc { display: block; font-size: 12px; color: rgba(255,255,255,0.5); margin-top: 2px; line-height: 1.4; }
     .site-check-label input { display: none; }
     .site-check-label.checked {
         border-color: var(--green);
@@ -2227,7 +2235,7 @@
       <div class="anat-inner">
         <div class="eyebrow">What you get</div>
         <h2 class="sec-h" style="text-wrap:balance">Every useful finding gets its own card.</h2>
-        <p class="sec-sub" style="max-width:720px">Each card is assigned a tier. Only Practice-Impacting cards are sent to you as alerts, based on your preferences.<span style="display:block;margin-top:6px">A real example<span class="anat-dt">, annotated</span>.</span></p>
+        <p class="sec-sub" style="max-width:720px">Each card is assigned a tier. By default, only Practice-Impacting cards are emailed to you; you can also choose to receive Incremental and Horizon.<span style="display:block;margin-top:6px">A real example<span class="anat-dt">, annotated</span>.</span></p>
         <div class="anat-grid">
           <div class="cc">
             <div class="ar"><span class="pin">1</span><div class="meta"><b>Journal:</b> <i>ASTRO / IJROBP</i> &nbsp;·&nbsp; <b>Date:</b> 9/28/26</div></div>
@@ -2250,7 +2258,7 @@
             <li><span class="n">3</span><div><div class="t">Study / regimen</div></div></li>
             <li><span class="n">4</span><div><div class="t">Key findings</div><div class="d">Checked against the source text</div></div></li>
             <li><span class="n">5</span><div><div class="t">So what</div><div class="d">Clinical implication, physician-approved</div></div></li>
-            <li><span class="n">6</span><div><div class="t">Tier</div><div class="d">Only Practice-Impacting is emailed</div></div></li>
+            <li><span class="n">6</span><div><div class="t">Tier</div><div class="d">Practice-Impacting is emailed by default</div></div></li>
             <li><span class="n">7</span><div><div class="t">Like</div></div></li>
             <li><span class="n">8</span><div><div class="t">Read paper</div><div class="d">One click to the original</div></div></li>
             <li><span class="n">9</span><div><div class="t">Discussion with colleagues</div></div></li>
@@ -2259,7 +2267,7 @@
             <li>Always a real, identifiable paper</li>
             <li>Key findings checked against the source text</li>
             <li>Physician-approved "so what"</li>
-            <li>Only Practice-Impacting findings are emailed</li>
+            <li>Practice-Impacting findings are emailed by default; Incremental and Horizon are optional</li>
           </ul>
         </div>
       </div>
@@ -2724,6 +2732,26 @@
                         <div class="scope-btn-sub">Only alerts with direct radiation oncology relevance — dose, fractionation, technique, RT vs. systemic comparisons.</div>
                     </button>
                 </div>
+                <p class="cat-title">Which updates should we email you?</p>
+                <p class="cat-hint">Choose any. We only email when there's something in the categories you pick. Everything stays available on the website.</p>
+                <div class="cat-opts" id="msCatGrid">
+                    <label class="site-check-label checked" data-cat="practice_impacting">
+                        <input type="checkbox" value="practice_impacting" checked/>
+                        <span class="site-check-box">✓</span>
+                        <span><span class="cat-name">Practice Impacting</span><span class="cat-desc">Results that may change how patients are treated now.</span></span>
+                    </label>
+                    <label class="site-check-label" data-cat="incremental">
+                        <input type="checkbox" value="incremental"/>
+                        <span class="site-check-box"></span>
+                        <span><span class="cat-name">Incremental</span><span class="cat-desc">Meaningful evidence that refines current practice.</span></span>
+                    </label>
+                    <label class="site-check-label" data-cat="horizon">
+                        <input type="checkbox" value="horizon"/>
+                        <span class="site-check-box"></span>
+                        <span><span class="cat-name">Horizon</span><span class="cat-desc">Early or emerging findings worth watching.</span></span>
+                    </label>
+                </div>
+                <p id="msCatError" style="font-size:12px;color:#f08a4a;margin-top:6px;display:none;">Choose at least one type of update to receive by email.</p>
                 <div class="modal-nav">
                     <button class="modal-back" id="msStep1Back">← Back</button>
                     <button class="modal-next" id="msStep1Next">Continue →</button>
@@ -2830,10 +2858,6 @@
                 </select>
                 <input class="modal-input" type="text" id="msInstitution" placeholder="Institution (e.g. Memorial Sloan Kettering)" autocomplete="organization" style="margin-bottom:10px;"/>
                 <input class="modal-input" type="password" id="msPassword" placeholder="Choose a password (min. 6 characters)" autocomplete="new-password" minlength="6" style="margin-bottom:12px;"/>
-                <label style="display:flex;align-items:center;gap:10px;font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:6px;cursor:pointer;">
-                    <input type="checkbox" id="msCommentNotifications" checked style="width:15px;height:15px;accent-color:#72a37a;cursor:pointer;"/>
-                    Email me when new comments are posted on articles I follow
-                </label>
                 <div id="msStep3Error" style="font-size:12px;color:#f08a4a;margin-bottom:8px;display:none;"></div>
                 <div class="modal-nav">
                     <button class="modal-back" id="msStep3Back">← Back</button>
@@ -2963,7 +2987,7 @@
 
     (function() {
         // ── State ────────────────────────────────────────────────────────────
-        var state = { step: 0, email: '', scope: 'all', sites: [], delivery: 'email' };
+        var state = { step: 0, email: '', scope: 'all', sites: [], delivery: 'email', categories: ['practice_impacting'] };
 
         // ── Elements ─────────────────────────────────────────────────────────
         // Home-screen box: one-tap install on Android (when Chrome offers it), visual steps on iPhone.
@@ -3024,8 +3048,10 @@
         var step0Next   = document.getElementById('msStep0Next');
         var agreeCheck  = document.getElementById('msAgree');
 
-        // Step 1 (scope)
+        // Step 1 (scope + email categories)
         var scopeBtns   = document.querySelectorAll('.scope-btn');
+        var catLabels   = document.querySelectorAll('#msCatGrid .site-check-label');
+        var catError    = document.getElementById('msCatError');
         var step1Back   = document.getElementById('msStep1Back');
         var step1Next   = document.getElementById('msStep1Next');
 
@@ -3061,7 +3087,9 @@
             deliveryBtns.forEach(function(b) {
                 b.classList.toggle('selected', b.dataset.delivery === 'email');
             });
-            state = { step: 0, email: '', scope: 'all', sites: [], delivery: 'email' };
+            catLabels.forEach(function(l) { setChecked(l, l.dataset.cat === 'practice_impacting'); });
+            if (catError) catError.style.display = 'none';
+            state = { step: 0, email: '', scope: 'all', sites: [], delivery: 'email', categories: ['practice_impacting'] };
         }
         trigger.addEventListener('click', openModal);
         var triggerMobile = document.getElementById('earlyAccessTriggerMobile');
@@ -3125,8 +3153,30 @@
                 siteLabels.forEach(function(l) { setChecked(l, true); });
             });
         });
+        // Email category checkboxes (step 1) — any combination, at least one
+        function chosenCategories() {
+            return Array.from(catLabels)
+                .filter(function(l) { return l.querySelector('input').checked; })
+                .map(function(l) { return l.dataset.cat; });
+        }
+        catLabels.forEach(function(label) {
+            label.addEventListener('click', function(e) {
+                e.preventDefault();
+                var cb = label.querySelector('input');
+                setChecked(label, !cb.checked);
+                if (catError) catError.style.display = 'none';
+            });
+        });
         step1Back.addEventListener('click', function() { goToStep(0); });
-        step1Next.addEventListener('click', function() { goToStep(2); });
+        step1Next.addEventListener('click', function() {
+            var cats = chosenCategories();
+            if (!cats.length) {
+                if (catError) catError.style.display = 'block';
+                return;
+            }
+            state.categories = cats;
+            goToStep(2);
+        });
 
         // Site checkboxes (step 2)
         function setChecked(label, checked) {
@@ -3182,7 +3232,6 @@
             var fullName             = document.getElementById('msFullName').value.trim();
             var credentials         = document.getElementById('msCredentials').value;
             var institution         = document.getElementById('msInstitution').value.trim();
-            var commentNotifications = document.getElementById('msCommentNotifications').checked;
             var errEl               = document.getElementById('msStep3Error');
 
             errEl.style.display = 'none';
@@ -3233,6 +3282,25 @@
                         }),
                     });
                 } catch(e) { console.warn('upsert_subscriber error:', e.message); }
+
+                // ── 1b. Save which categories they want emailed ───────────
+                // Never blocks sign-up: if this fails they get Practice
+                // Impacting only (the default) and can change it in Settings.
+                try {
+                    var catResp = await fetch(SUPABASE_URL + '/rest/v1/rpc/set_email_categories', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_ANON,
+                            'Authorization': 'Bearer ' + SUPABASE_ANON,
+                        },
+                        body: JSON.stringify({
+                            p_email:      state.email,
+                            p_categories: (state.categories && state.categories.length) ? state.categories : ['practice_impacting'],
+                        }),
+                    });
+                    if (!catResp.ok) console.warn('set_email_categories error:', catResp.status);
+                } catch(e) { console.warn('set_email_categories error:', e.message); }
 
                 // ── 2. Create auth account ────────────────────────────────
                 var userId = null;

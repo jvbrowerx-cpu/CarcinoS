@@ -153,7 +153,7 @@ def build_email_html(
     scope_note = (
         "Radiation Oncology scope — showing only alerts with direct or indirect radiation oncology relevance."
         if scope == "radiation_oncology"
-        else "All Oncology scope — showing all tiers across your selected disease sites."
+        else "All Oncology scope — across your selected disease sites."
     )
 
     pi  = [a for a in alerts if a.tier == "A"]
@@ -564,6 +564,63 @@ def send_push(
 
 
 # ---------------------------------------------------------------------------
+# Emailed categories (Practice Impacting / Incremental / Horizon)
+# ---------------------------------------------------------------------------
+# A card's tier IS its category on the site (A = Practice Impacting,
+# B = Incremental, C = Horizon); the database stores the same label in
+# alerts.category (migration 19). Each person chooses which categories they
+# want emailed (user_preferences.email_categories). Before migration 19 is run,
+# the older min_tier setting is used instead, so behaviour is unchanged.
+
+TIER_TO_CATEGORY = {"A": "practice_impacting", "B": "incremental", "C": "horizon"}
+ALL_CATEGORIES = ("practice_impacting", "incremental", "horizon")
+DEFAULT_CATEGORIES = frozenset({"practice_impacting"})
+
+
+def categories_from_min_tier(min_tier) -> frozenset:
+    t = (str(min_tier or "A")).upper()
+    if t == "C":
+        return frozenset(ALL_CATEGORIES)
+    if t == "B":
+        return frozenset({"practice_impacting", "incremental"})
+    return DEFAULT_CATEGORIES
+
+
+def categories_from_pref_row(row: dict | None) -> frozenset:
+    """Emailed categories for one user_preferences row (or the default)."""
+    if not row:
+        return DEFAULT_CATEGORIES
+    cats = row.get("email_categories")
+    if isinstance(cats, list):
+        chosen = frozenset(c for c in cats if c in ALL_CATEGORIES)
+        if chosen:
+            return chosen
+    return categories_from_min_tier(row.get("min_tier"))
+
+
+def load_email_categories(sb) -> dict:
+    """user_id -> frozenset of emailed categories. Never raises."""
+    rows = None
+    try:
+        rows = sb.table("user_preferences").select("user_id, min_tier, email_categories").execute().data
+    except Exception as e:
+        # Column not there yet (migration 19 not run): fall back to min_tier.
+        print(f"  [INFO] email_categories not available ({e}); using min_tier", file=sys.stderr)
+        try:
+            rows = sb.table("user_preferences").select("user_id, min_tier").execute().data
+        except Exception as e2:
+            print(f"  [WARN] could not read user_preferences ({e2}); defaulting to Practice Impacting only", file=sys.stderr)
+            rows = []
+    return {r["user_id"]: categories_from_pref_row(r) for r in (rows or []) if r.get("user_id")}
+
+
+def filter_to_categories(alerts: list, categories) -> list:
+    """Keep only cards in the person's chosen categories (order preserved)."""
+    cats = set(categories or DEFAULT_CATEGORIES)
+    return [a for a in alerts if TIER_TO_CATEGORY.get(a.tier) in cats]
+
+
+# ---------------------------------------------------------------------------
 # Main delivery loop
 # ---------------------------------------------------------------------------
 
@@ -639,6 +696,9 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
     # Share preview images, rendered once per alert for the whole run (share_card.py).
     share_cards_done: set = set()
 
+    # Which categories each person wants emailed (default: Practice Impacting only).
+    email_categories = load_email_categories(sb)
+
     for sub in subscribers:
         user_id  = sub["id"]
         email    = sub["email"]
@@ -700,11 +760,14 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
             stats["skipped"] += 1
             continue
 
-        # Only send if there is at least one Practice Impacting (tier A) alert.
-        # Incremental/Horizon-only weeks don't warrant an email.
-        pi_alerts = [a for a in alerts if a.tier == "A"]
-        if not pi_alerts:
-            print(f"    No Practice Impacting alerts this week — skipping ({len(alerts)} lower-tier alert(s) held)")
+        # Keep only the categories this person chose to have emailed
+        # (Practice Impacting / Incremental / Horizon, any combination).
+        # Send only if at least one card is left; otherwise no email this week.
+        cats = email_categories.get(user_id, DEFAULT_CATEGORIES)
+        held = len(alerts)
+        alerts = filter_to_categories(alerts, cats)
+        if not alerts:
+            print(f"    Nothing in chosen categories ({', '.join(sorted(cats))}) — skipping ({held} other card(s) held)")
             stats["skipped"] += 1
             continue
 

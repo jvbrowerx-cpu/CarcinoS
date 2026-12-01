@@ -646,6 +646,15 @@
 
 <div class="container">
 
+  <!-- Announcement: email category choice (signed-in members only, dismissible,
+       stops showing automatically after ANNOUNCE_EMAIL_CATS_UNTIL) -->
+  <div id="announceEmailCats" style="display:none;margin:24px 0 28px;padding:16px 18px;background:#72a37a;border-radius:12px;font-size:15px;line-height:1.45;color:#0b130c;align-items:center;flex-wrap:wrap;gap:12px 14px;box-shadow:0 6px 24px rgba(114,163,122,0.25);">
+    <span style="flex-shrink:0;background:#0b130c;color:#ffffff;font-size:11px;font-weight:800;letter-spacing:1.5px;padding:5px 10px;border-radius:20px;">NEW</span>
+    <span style="flex:1;font-weight:600;"><strong>For those who want more:</strong> you can now choose to have <strong>Incremental</strong> and <strong>Horizon</strong> findings emailed to you too. Practice Impacting stays the default.</span>
+    <a href="#" onclick="openEmailCatsFromAnnounce(event)" style="flex-shrink:0;background:#0b130c;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 14px;border-radius:8px;white-space:nowrap;">Update in My profile &rarr;</a>
+    <button onclick="dismissEmailCatsAnnounce()" aria-label="Dismiss" style="flex-shrink:0;background:none;border:none;color:rgba(11,19,12,0.6);font-size:22px;line-height:1;cursor:pointer;padding:0 2px;">&times;</button>
+  </div>
+
   <section class="hero">
     <div class="hero-eyebrow">This Week in Oncology</div>
     <h1 class="hero-title">There will always be more data. The risk is missing what changes practice.</h1>
@@ -1795,7 +1804,30 @@ async function handleLogout() {
   if (currentAlerts.length > 0) renderDigest(currentAlerts);
 }
 
+// ── Announcement: email category choice ───────────────────────────────────────
+const ANNOUNCE_EMAIL_CATS_UNTIL = '2026-12-22';            // stops showing after this date
+const ANNOUNCE_EMAIL_CATS_KEY   = 'cs_announce_email_cats_v1';
+function updateEmailCatsAnnounce(user) {
+  const el = document.getElementById('announceEmailCats');
+  if (!el) return;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(ANNOUNCE_EMAIL_CATS_KEY) === '1'; } catch (e) {}
+  const expired = new Date() > new Date(ANNOUNCE_EMAIL_CATS_UNTIL + 'T23:59:59');
+  el.style.display = (user && !dismissed && !expired) ? 'flex' : 'none';
+}
+function dismissEmailCatsAnnounce() {
+  try { localStorage.setItem(ANNOUNCE_EMAIL_CATS_KEY, '1'); } catch (e) {}
+  const el = document.getElementById('announceEmailCats');
+  if (el) el.style.display = 'none';
+}
+function openEmailCatsFromAnnounce(e) {
+  if (e) e.preventDefault();
+  dismissEmailCatsAnnounce();
+  showSettingsPanel();
+}
+
 function updateNavAuth(user) {
+  updateEmailCatsAnnounce(user);
   if (!AUTH_ENABLED) return;
   const nav         = document.getElementById('navAuth');
   const loginBtn    = document.getElementById('navLoginBtn');

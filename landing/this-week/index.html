@@ -574,7 +574,18 @@
       </div>
     </div>
 
-    <div style="margin-bottom:22px;"></div>
+    <!-- Emailed categories -->
+    <div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:18px;margin-bottom:18px;">
+      <p style="margin:0 0 10px;font-size:10px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:rgba(255,255,255,0.35);">Email me</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <span class="pf-cat-pill" data-cat="practice_impacting" onclick="toggleProfileSite(this)" style="padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.15s;">Practice Impacting</span>
+        <span class="pf-cat-pill" data-cat="incremental"        onclick="toggleProfileSite(this)" style="padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.15s;">Incremental</span>
+        <span class="pf-cat-pill" data-cat="horizon"            onclick="toggleProfileSite(this)" style="padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.15s;">Horizon</span>
+      </div>
+      <p style="margin:8px 0 0;font-size:11px;line-height:1.45;color:rgba(255,255,255,0.35);">Choose any. We only email when there's something in the categories you pick.</p>
+    </div>
+
+    <div style="margin-bottom:4px;"></div>
 
     <div id="pfError" style="font-size:12px;color:#f08a4a;margin-bottom:10px;display:none;"></div>
 
@@ -1612,6 +1623,8 @@ async function showSettingsPanel() {
   // Default all pills off
   document.querySelectorAll('.pf-scope-pill').forEach(pillOff);
   document.querySelectorAll('.pf-site-pill').forEach(pillOff);
+  // Emailed categories: Practice Impacting until the saved choice loads
+  document.querySelectorAll('.pf-cat-pill').forEach(p => p.dataset.cat === 'practice_impacting' ? pillOn(p) : pillOff(p));
 
   // Enter loading state — show modal immediately so user sees it opening
   const saveBtn   = document.getElementById('pfSaveBtn');
@@ -1648,6 +1661,17 @@ async function showSettingsPanel() {
       savedCodes.has(p.dataset.site) ? pillOn(p) : pillOff(p);
     });
 
+    // Emailed categories (Practice Impacting / Incremental / Horizon)
+    try {
+      const { data: cats, error: catErr } = await sbClient.rpc('get_my_email_categories');
+      if (catErr) throw catErr;
+      if (Array.isArray(cats) && cats.length) {
+        document.querySelectorAll('.pf-cat-pill').forEach(p => cats.includes(p.dataset.cat) ? pillOn(p) : pillOff(p));
+      }
+    } catch (ce) {
+      console.warn('[profile] get_my_email_categories error:', ce);
+    }
+
     pfError.style.display = 'none';
     pfError.textContent   = '';
     saveBtn.disabled      = false;
@@ -1679,6 +1703,19 @@ async function saveProfile() {
   const sites       = [...document.querySelectorAll('.pf-site-pill')]
                         .filter(p => p.style.color === 'rgb(114, 163, 122)')
                         .map(p => p.dataset.site);
+
+  const cats        = [...document.querySelectorAll('.pf-cat-pill')]
+                        .filter(p => p.style.color === 'rgb(114, 163, 122)')
+                        .map(p => p.dataset.cat);
+
+  if (cats.length === 0) {
+    document.getElementById('pfError').textContent = 'Choose at least one type of update to receive by email.';
+    document.getElementById('pfError').style.color = '#f08a4a';
+    document.getElementById('pfError').style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Save changes';
+    return;
+  }
 
   if (sites.length === 0) {
     document.getElementById('pfError').textContent = 'Please select at least one disease site before saving.';
@@ -1714,6 +1751,19 @@ async function saveProfile() {
         p_site_codes: sites,
       }),
     });
+
+    // Save which categories to email
+    const catResp = await fetch(SUPABASE_URL + '/rest/v1/rpc/set_email_categories', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + (session?.access_token || SUPABASE_ANON_KEY),
+      },
+      body: JSON.stringify({ p_email: currentUser.email, p_categories: cats }),
+    });
+    const catSaved = catResp.ok ? await catResp.json() : false;
+    if (catSaved !== true) throw new Error('email categories not saved');
 
     // Update local profile cache
     currentProfile = await loadCurrentProfile();

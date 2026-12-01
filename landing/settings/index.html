@@ -184,6 +184,13 @@
     .tier-opt.active .tier-radio::after {
       content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--green);
     }
+    .tier-check {
+      width: 18px; height: 18px; border-radius: 5px;
+      border: 2px solid rgba(255,255,255,0.2); flex-shrink: 0; margin-top: 1px;
+      transition: all 0.15s; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: transparent;
+    }
+    .tier-opt.active .tier-check { border-color: var(--green); background: var(--green); color: #0b0f0c; }
     .tier-opt-name { font-size: 14px; font-weight: 700; color: var(--white); margin-bottom: 2px; }
     .tier-opt-desc { font-size: 13px; color: var(--grey); line-height: 1.4; }
 
@@ -394,33 +401,34 @@
       </div>
     </div>
 
-    <!-- ═══ 3. MINIMUM TIER ══════════════════════════════════════════════════ -->
+    <!-- ═══ 3. EMAILED CATEGORIES ═══════════════════════════════════════════ -->
     <div class="pref-section">
-      <p class="pref-section-title">Minimum Alert Tier</p>
-      <p class="pref-section-hint">Only receive updates at or above this tier.</p>
-      <div class="tier-options">
-        <div class="tier-opt" data-tier="A" onclick="selectTier(this)">
-          <div class="tier-radio"></div>
+      <p class="pref-section-title">What to Email Me</p>
+      <p class="pref-section-hint">Choose any combination. We only email when there's something in the categories you pick. Everything stays available on the website.</p>
+      <div class="tier-options" id="categoryOptions">
+        <div class="tier-opt" data-cat="practice_impacting" onclick="toggleCategory(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();toggleCategory(this);}" role="checkbox" tabindex="0">
+          <div class="tier-check">✓</div>
           <div>
-            <div class="tier-opt-name">Practice Impacting only</div>
-            <div class="tier-opt-desc">FDA approvals and practice-changing Phase III results — the highest-signal updates only.</div>
+            <div class="tier-opt-name">Practice Impacting</div>
+            <div class="tier-opt-desc">Results that may change how patients are treated now.</div>
           </div>
         </div>
-        <div class="tier-opt" data-tier="B" onclick="selectTier(this)">
-          <div class="tier-radio"></div>
+        <div class="tier-opt" data-cat="incremental" onclick="toggleCategory(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();toggleCategory(this);}" role="checkbox" tabindex="0">
+          <div class="tier-check">✓</div>
           <div>
-            <div class="tier-opt-name">Practice Impacting + Incremental</div>
-            <div class="tier-opt-desc">Adds solid Phase II results, landmark meta-analyses, and guideline updates to the above.</div>
+            <div class="tier-opt-name">Incremental</div>
+            <div class="tier-opt-desc">Meaningful evidence that refines current practice.</div>
           </div>
         </div>
-        <div class="tier-opt" data-tier="C" onclick="selectTier(this)">
-          <div class="tier-radio"></div>
+        <div class="tier-opt" data-cat="horizon" onclick="toggleCategory(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();toggleCategory(this);}" role="checkbox" tabindex="0">
+          <div class="tier-check">✓</div>
           <div>
-            <div class="tier-opt-name">All tiers — including Horizon</div>
-            <div class="tier-opt-desc">Everything above plus early-phase signals and emerging concepts that may shape future practice.</div>
+            <div class="tier-opt-name">Horizon</div>
+            <div class="tier-opt-desc">Early or emerging findings worth watching.</div>
           </div>
         </div>
       </div>
+      <p id="categoryError" style="font-size:12px;color:#f08a4a;margin-top:8px;display:none;">Choose at least one type of update to receive by email.</p>
     </div>
 
     <!-- ═══ 4. DELIVERY METHOD ═══════════════════════════════════════════════ -->
@@ -433,7 +441,7 @@
           <div class="tier-radio"></div>
           <div>
             <div class="tier-opt-name">✉️ &nbsp;Email digest</div>
-            <div class="tier-opt-desc">Weekly email every Monday containing updates matching your scope, sites, and tier preference.</div>
+            <div class="tier-opt-desc">Email on Tuesdays when there are updates matching your scope, sites and the categories you chose above.</div>
           </div>
         </div>
 
@@ -449,7 +457,7 @@
           <div class="tier-radio"></div>
           <div>
             <div class="tier-opt-name">📲 &nbsp;Both</div>
-            <div class="tier-opt-desc">Weekly email digest plus push notifications on the mobile app.</div>
+            <div class="tier-opt-desc">Email updates plus push notifications on the mobile app.</div>
           </div>
         </div>
 
@@ -492,6 +500,7 @@ let siteCodeToId = {};
 let state = {
   scope:           'all_oncology',   // 'all_oncology' | 'radiation_oncology'
   minTier:         'A',
+  categories:      ['practice_impacting'],   // emailed categories
   delivery:        'email',          // 'email' | 'push' | 'both'
   activeSiteCodes: new Set(),
 };
@@ -580,7 +589,7 @@ async function signOut() { await sbClient.auth.signOut(); }
 async function loadApp(user) {
   currentUser = user;
 
-  // Fetch all disease sites
+  // Fetch all disease sites (names for the toggles)
   const { data: sites } = await sbClient
     .from('disease_sites')
     .select('id, code, name, status')
@@ -588,43 +597,45 @@ async function loadApp(user) {
   allSites = sites || [];
   allSites.forEach(s => siteCodeToId[s.code] = s.id);
 
-  // Fetch user preferences
-  const { data: prefs } = await sbClient
-    .from('user_preferences')
-    .select('*')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  // Fetch subscriptions
-  const { data: subs } = await sbClient
-    .from('subscriptions')
-    .select('disease_site_id, is_active')
-    .eq('user_id', user.id);
-
-  // Apply saved preferences to state
-  if (prefs) {
-    state.scope    = prefs.specialty === 'radiation_oncology' ? 'radiation_oncology' : 'all_oncology';
-    state.minTier  = prefs.min_tier || 'A';
+  // The signed-in account (auth) and the subscriber record (public.users) have
+  // different IDs, so preferences are read through server functions that
+  // translate between them — the same ones the This Week "My profile" panel uses.
+  let loadedOk = false;
+  try {
+    const { data, error } = await sbClient.rpc('get_my_profile_data');
+    if (error) throw error;
+    const row = data?.[0];
+    if (row?.user_found) {
+      state.scope = row.scope === 'radiation_only' ? 'radiation_oncology' : 'all_oncology';
+      (row.site_codes || []).forEach(code => state.activeSiteCodes.add(code));
+      loadedOk = true;
+    }
+  } catch (e) {
+    console.error('[settings] get_my_profile_data error:', e);
   }
 
-  // Delivery preference lives on the users table (from migration 02)
+  // Emailed categories (Practice Impacting / Incremental / Horizon)
+  try {
+    const { data: cats, error } = await sbClient.rpc('get_my_email_categories');
+    if (error) throw error;
+    if (Array.isArray(cats) && cats.length) {
+      state.categories = CATEGORY_ORDER.filter(c => cats.includes(c));
+    }
+  } catch (e) {
+    console.error('[settings] get_my_email_categories error:', e);
+  }
+  state.minTier = minTierFromCategories(state.categories);
+
+  // Delivery preference lives on the subscriber row (readable by its owner via auth_id)
   const { data: userRow } = await sbClient
     .from('users')
     .select('delivery')
-    .eq('id', user.id)
+    .eq('auth_id', user.id)
     .maybeSingle();
   if (userRow?.delivery) state.delivery = userRow.delivery;
 
-  // Active sites
-  if (subs && subs.length > 0) {
-    const idToCode = {};
-    allSites.forEach(s => idToCode[s.id] = s.code);
-    subs.filter(s => s.is_active).forEach(s => {
-      const code = idToCode[s.disease_site_id];
-      if (code) state.activeSiteCodes.add(code);
-    });
-  } else {
-    // No subscriptions yet — default to all sites
+  if (!loadedOk) {
+    // No subscriber record found — start from all sites so the page is usable.
     allSites.forEach(s => state.activeSiteCodes.add(s.code));
   }
 
@@ -664,10 +675,21 @@ function renderSiteGrid() {
   }).join('');
 }
 
+const CATEGORY_ORDER = ['practice_impacting', 'incremental', 'horizon'];
+
 function renderTier() {
-  document.querySelectorAll('.tier-opt').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.tier === state.minTier);
+  document.querySelectorAll('#categoryOptions .tier-opt').forEach(opt => {
+    const on = state.categories.includes(opt.dataset.cat);
+    opt.classList.toggle('active', on);
+    opt.setAttribute('aria-checked', on ? 'true' : 'false');
   });
+}
+
+// Widest category chosen → older min_tier field (kept in step for anything that still reads it).
+function minTierFromCategories(cats) {
+  if (cats.includes('horizon')) return 'C';
+  if (cats.includes('incremental')) return 'B';
+  return 'A';
 }
 
 function renderDelivery() {
@@ -703,8 +725,13 @@ function clearAllSites() {
   renderSiteGrid();
 }
 
-function selectTier(el) {
-  state.minTier = el.dataset.tier;
+function toggleCategory(el) {
+  const cat = el.dataset.cat;
+  const set = new Set(state.categories);
+  if (set.has(cat)) set.delete(cat); else set.add(cat);
+  state.categories = CATEGORY_ORDER.filter(c => set.has(c));
+  state.minTier = minTierFromCategories(state.categories);
+  document.getElementById('categoryError').style.display = 'none';
   renderTier();
 }
 
@@ -721,43 +748,52 @@ async function savePreferences() {
   status.className = '';
   status.textContent = 'Saving…';
 
+  if (!state.categories.length) {
+    document.getElementById('categoryError').style.display = 'block';
+    status.textContent = 'Choose at least one type of update to email.';
+    status.className = 'err';
+    btn.disabled = false;
+    return;
+  }
+  state.minTier = minTierFromCategories(state.categories);
+
+  if (!state.activeSiteCodes.size) {
+    status.textContent = 'Select at least one disease site.';
+    status.className = 'err';
+    btn.disabled = false;
+    return;
+  }
+
   try {
-    // 1. Update delivery preference on users table
-    const { error: userErr } = await sbClient
-      .from('users')
-      .update({ delivery: state.delivery })
-      .eq('id', currentUser.id);
-    if (userErr) throw userErr;
+    const { data: { session } } = await sbClient.auth.getSession();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': 'Bearer ' + (session?.access_token || SUPABASE_ANON_KEY),
+    };
 
-    // 2. Upsert user_preferences (scope + tier)
-    const { error: prefErr } = await sbClient
-      .from('user_preferences')
-      .upsert({
-        user_id:      currentUser.id,
-        specialty:    state.scope,
-        min_tier:     state.minTier,
-        email_opt_in: state.delivery !== 'push',   // true if email or both
-      }, { onConflict: 'user_id' });
-    if (prefErr) throw prefErr;
+    // 1. Scope, disease sites and delivery — same server function used at sign-up
+    //    and by the This Week "My profile" panel.
+    const subResp = await fetch(SUPABASE_URL + '/rest/v1/rpc/upsert_subscriber', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        p_email:          currentUser.email,
+        p_oncology_scope: state.scope === 'radiation_oncology' ? 'radiation_only' : 'all',
+        p_delivery:       state.delivery,
+        p_site_codes:     [...state.activeSiteCodes],
+      }),
+    });
+    if (!subResp.ok) throw new Error('Could not save your scope and disease sites (' + subResp.status + ').');
 
-    // 3. Upsert subscriptions — one row per disease site
-    const notifyA = true;
-    const notifyB = state.minTier !== 'A';
-
-    const upsertRows = allSites.map(site => ({
-      user_id:          currentUser.id,
-      disease_site_id:  site.id,
-      is_active:        state.activeSiteCodes.has(site.code),
-      notify_tier_a:    notifyA,
-      notify_tier_b:    notifyB,
-      email_opt_in:     state.delivery !== 'push',
-      push_opt_in:      state.delivery !== 'email',
-    }));
-
-    const { error: subErr } = await sbClient
-      .from('subscriptions')
-      .upsert(upsertRows, { onConflict: 'user_id,disease_site_id' });
-    if (subErr) throw subErr;
+    // 2. Which categories to email
+    const catResp = await fetch(SUPABASE_URL + '/rest/v1/rpc/set_email_categories', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ p_email: currentUser.email, p_categories: state.categories }),
+    });
+    const catSaved = catResp.ok ? await catResp.json() : false;
+    if (catSaved !== true) throw new Error('Could not save your email choices. Please try again.');
 
     status.textContent = 'Preferences saved ✓';
     status.className = 'ok';
@@ -774,7 +810,14 @@ async function savePreferences() {
 }
 
 // ── UTILS ─────────────────────────────────────────────────────────────────────
-function show(id) { document.getElementById(id).style.display = ''; }
+function show(id) {
+  // Clear any inline "none"; if the stylesheet still hides it (#appShell is
+  // display:none by default), show it as a block. Without this the settings
+  // panel never appeared after signing in.
+  const el = document.getElementById(id);
+  el.style.display = '';
+  if (getComputedStyle(el).display === 'none') el.style.display = 'block';
+}
 function hide(id) { document.getElementById(id).style.display = 'none'; }
 </script>
 </body>

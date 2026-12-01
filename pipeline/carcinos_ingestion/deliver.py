@@ -142,6 +142,35 @@ def _safe_text(s: str) -> str:
     return _esc(s)
 
 
+# One-line announcement shown above the footer until this date (then it
+# disappears automatically — no need to remove it).
+ANNOUNCE_EMAIL_CATS_UNTIL = date(2026, 12, 22)
+ANNOUNCE_EMAIL_CATS_TEXT = ("For those who want more: you can now choose to receive Incremental "
+                            "and Horizon findings by email too. Practice Impacting stays the default.")
+ANNOUNCE_EMAIL_CATS_LINK = "https://carcino-s.com/settings"
+
+
+def _announcement_active() -> bool:
+    return datetime.now(timezone.utc).date() <= ANNOUNCE_EMAIL_CATS_UNTIL
+
+
+def _announcement_html() -> str:
+    if not _announcement_active():
+        return ""
+    return f"""
+  <!-- ANNOUNCEMENT -->
+  <tr><td style="padding:28px 0 0;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#72a37a;border-radius:10px;">
+      <tr><td style="padding:16px 18px;font-family:Helvetica,Arial,sans-serif;">
+        <span style="display:inline-block;background:#0b130c;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:1.5px;padding:4px 9px;border-radius:20px;">NEW</span>
+        <p style="margin:10px 0 12px;font-size:15px;line-height:1.45;font-weight:600;color:#0b130c;">{_esc(ANNOUNCE_EMAIL_CATS_TEXT)}</p>
+        <a href="{ANNOUNCE_EMAIL_CATS_LINK}" style="display:inline-block;background:#0b130c;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 14px;border-radius:8px;">Choose what to receive &#8599;</a>
+      </td></tr>
+    </table>
+  </td></tr>
+"""
+
+
 def build_email_html(
     alerts: list,
     scope: str,
@@ -390,7 +419,7 @@ def build_email_html(
 
   <!-- ARTICLES -->
   {body_rows}
-
+{_announcement_html()}
   <!-- FOOTER -->
   <tr><td style="padding-top:44px;border-top:1px solid rgba(255,255,255,0.07);margin-top:44px;">
     <p style="margin:0 0 6px;font-size:11px;color:rgba(255,255,255,0.25);font-family:Helvetica,Arial,sans-serif;line-height:1.7;">
@@ -486,9 +515,11 @@ def build_email_text(alerts: list, scope: str, week_label: str, headline: str = 
         return out
 
     lines += _section("Practice Impacting", pi)
-    lines += _section("Clinically Relevant", inc)
+    lines += _section("Incremental", inc)
     lines += _section("Horizon", hor)
 
+    if _announcement_active():
+        lines += ["NEW: " + ANNOUNCE_EMAIL_CATS_TEXT + " Choose what to receive: " + ANNOUNCE_EMAIL_CATS_LINK, ""]
     lines += [
         "-" * 50,
         "View the full digest: https://carcino-s.com/this-week",

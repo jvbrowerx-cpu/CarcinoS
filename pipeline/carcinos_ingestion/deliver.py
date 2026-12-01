@@ -163,8 +163,9 @@ def build_email_html(
     # tier: (label, card_bg, card_border, header_bg, header_text, text_dark, text_mid, text_muted, badge_color)
     TIER_CARD = {
         "A": ("Practice Impacting", "#ffffff", "1px solid #d8e8d8", "#7a9e7d", "#ffffff", "#1a1a1a", "#333333", "#888888", "#3a6a3a"),
-        "B": ("Incremental",        "#ffffff", "1px solid #d0d8e8", "#5b7a9e", "#ffffff", "#1a1a1a", "#333333", "#888888", "#2e4a8a"),
-        "C": ("Horizon",            "#ffffff", "1px solid #e0d8ee", "#7b6a9e", "#ffffff", "#1a1a1a", "#333333", "#888888", "#5a3a8a"),
+        # Same colours as the website: green / grey / white section headers.
+        "B": ("Incremental",        "#ffffff", "1px solid #d6d6d6", "#c8c8c8", "#1a2a1a", "#1a1a1a", "#333333", "#888888", "#555555"),
+        "C": ("Horizon",            "#ffffff", "1px solid #e2e2e2", "#ffffff", "#1a2a1a", "#1a1a1a", "#333333", "#888888", "#555555"),
     }
     TIER_SQUARES = {"A": "&#9632;&nbsp;&#9632;&nbsp;&#9632;", "B": "&#9632;&nbsp;&#9632;", "C": "&#9632;"}
 
@@ -310,17 +311,22 @@ def build_email_html(
         squares = TIER_SQUARES[tier]
         count = len(items)
         cards = "".join(_card(a, tier) for a in items)
+        # Light headers (Incremental grey, Horizon white) need dark secondary text.
+        light = tier in ("B", "C")
+        sq_color    = "rgba(0,0,0,0.45)" if light else "rgba(255,255,255,0.4)"
+        count_color = "rgba(0,0,0,0.45)" if light else "rgba(255,255,255,0.6)"
+        hdr_border  = "border:1px solid rgba(0,0,0,0.10);" if tier == "C" else ""
         return f"""
         <tr><td style="padding-top:24px;padding-bottom:10px;">
-          <table width="100%" cellpadding="0" cellspacing="0" style="background:{header_bg};border-radius:8px;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="background:{header_bg};border-radius:8px;{hdr_border}">
             <tr><td style="padding:13px 16px;">
               <table width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="vertical-align:middle;">
-                    <span style="font-size:9px;color:rgba(255,255,255,0.4);margin-right:8px;">{squares}</span>
+                    <span style="font-size:9px;color:{sq_color};margin-right:8px;">{squares}</span>
                     <span style="font-size:13px;font-weight:700;color:{header_text};letter-spacing:0.3px;font-family:Helvetica,Arial,sans-serif;">{_esc(label)}</span>
                   </td>
-                  <td align="right" style="vertical-align:middle;font-size:12px;color:rgba(255,255,255,0.6);font-family:Helvetica,Arial,sans-serif;">{count} finding{"s" if count != 1 else ""}</td>
+                  <td align="right" style="vertical-align:middle;font-size:12px;color:{count_color};font-family:Helvetica,Arial,sans-serif;">{count} finding{"s" if count != 1 else ""}</td>
                 </tr>
               </table>
             </td></tr>

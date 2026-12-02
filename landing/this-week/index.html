@@ -1964,7 +1964,7 @@ function updateWeekBadge() {
     weekOffset === -1 ? 'Last week' :
     `${Math.abs(weekOffset)} weeks ago`;
   document.getElementById('footerMeta').textContent =
-    `Generated weekly. Showing ${rangeLabel}. New digest delivered every Tuesday evening.`;
+    `Generated weekly. Showing ${rangeLabel}. Emails go out on Tuesdays.`;
   document.getElementById('weekNext').disabled = weekOffset >= 0;
 }
 

@@ -390,7 +390,7 @@ def build_email_html(
         </td>
         <td valign="middle" style="padding-left:12px;">
           <p style="margin:0;font-size:20px;font-weight:700;color:#ffffff;font-family:Helvetica,Arial,sans-serif;letter-spacing:-0.3px;">Carcino<span style="color:#72a37a;">S</span></p>
-          <p style="margin:0;font-size:12px;color:rgba(255,255,255,0.45);font-family:Helvetica,Arial,sans-serif;">{_esc(headline)} &middot; {_esc(week_label)} &middot; {total} update{"s" if total != 1 else ""}{f" &middot; <strong style='color:rgba(255,255,255,0.75);'>{papers_scanned:,} papers scanned</strong>" if papers_scanned > 0 else ""} &middot; Delivered every Tuesday evening</p>
+          <p style="margin:0;font-size:12px;color:rgba(255,255,255,0.45);font-family:Helvetica,Arial,sans-serif;">{_esc(headline)} &middot; {_esc(week_label)} &middot; {total} update{"s" if total != 1 else ""}{f" &middot; <strong style='color:rgba(255,255,255,0.75);'>{papers_scanned:,} papers scanned</strong>" if papers_scanned > 0 else ""} &middot; Sent on Tuesdays</p>
         </td>
       </tr>
     </table>

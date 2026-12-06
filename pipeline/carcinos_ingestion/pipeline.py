@@ -67,7 +67,7 @@ from datetime import date
 from typing import Optional
 
 from .config import Config
-from .disease_sites import get as get_site
+from .disease_sites import get as get_site, ALL_SITES
 from .disease_sites.base import DiseaseSiteConfig, TIER1_JOURNAL_WHITELIST, SITE_QUICK_TERMS
 from .retrieval.pubmed import PubMedClient, PubMedRecord
 from .filters.dedupe import dedupe
@@ -1083,23 +1083,46 @@ def _persist(
     run_id = sb.start_run("pubmed", site_code)
     try:
         # Persist standard alerts (status=EXTRACTED — awaits editor review before PUBLISH)
+        # Each card is saved on its own: if one card fails, it is logged by
+        # title and skipped, and the rest of this site's cards still save.
+        # (Previously one failing card stopped the whole site's save.)
+        failed_cards: list[str] = []
         for a in alerts:
-            source_id, trial_id = sb.upsert_source_and_trial(
-                a.candidate, raw_xml=a.candidate.raw_xml_hash
-            )
-            if not trial_id:
-                synth = sb._client.table("trials").insert({
-                    "canonical_name": a.candidate.title[:200],
-                    "phase": None,
-                    "disease_site_id": sb.get_disease_site_id(site_code),
-                    "keywords": a.candidate.modality_keywords_present[:20],
-                }).execute()
-                trial_id = synth.data[0]["id"]
+            _title = (a.candidate.title or "")[:120]
+            _tier = getattr(a.pass2, "final_tier_code", "?")
+            try:
+                source_id, trial_id = sb.upsert_source_and_trial(
+                    a.candidate, raw_xml=a.candidate.raw_xml_hash
+                )
+                if not trial_id:
+                    synth = sb._client.table("trials").insert({
+                        "canonical_name": a.candidate.title[:200],
+                        "phase": None,
+                        "disease_site_id": sb.get_disease_site_id(site_code),
+                        "keywords": a.candidate.modality_keywords_present[:20],
+                    }).execute()
+                    trial_id = synth.data[0]["id"]
 
-            sb.insert_alert(
-                a.candidate, a.pass1, a.pass2, source_id, trial_id,
-                grounded=a.grounded,
-                unverified_quotes=a.unverified_quotes,
+                sb.insert_alert(
+                    a.candidate, a.pass1, a.pass2, source_id, trial_id,
+                    grounded=a.grounded,
+                    unverified_quotes=a.unverified_quotes,
+                )
+                log.info(
+                    "[%s] saved card: tier %s | PMID %s | %s",
+                    site_code, _tier, a.candidate.pmid, _title,
+                )
+            except Exception as ce:
+                failed_cards.append(f"tier {_tier} | PMID {a.candidate.pmid} | {_title}")
+                log.error(
+                    "[%s] CARD NOT SAVED (skipped, rest of site continues): "
+                    "tier %s | PMID %s | %s | error: %s",
+                    site_code, _tier, a.candidate.pmid, _title, ce,
+                )
+        if failed_cards:
+            log.error(
+                "[%s] %d card(s) failed to save and need to be added by hand:\n  %s",
+                site_code, len(failed_cards), "\n  ".join(failed_cards),
             )
 
         # Persist quarantine items (status=QUARANTINE_REVIEW — never published without

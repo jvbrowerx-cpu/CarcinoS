@@ -44,6 +44,12 @@
   .paper-title { font-weight: 400; font-family: 'Libre Baskerville', Georgia, serif; font-size: 18px; line-height: 1.45; color: #fff; margin-bottom: 14px; }
   .sowhat { font-size: 14px; line-height: 1.68; color: #d4d8d4; margin-bottom: 12px; }
   .sowhat strong { color: #fff; font-weight: 600; }
+  .xt { display: flex; gap: 12px; align-items: center; border-left: 3px solid var(--green-dim); background: var(--green-faint); border-radius: 4px; padding: 10px 12px; margin: 2px 0 14px; }
+  .xt .xp { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 2px solid #72a37a; background: var(--green-dim); color: #fff; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .xt .xl { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
+  .xt .xw { font-size: 12.5px; color: #fff; font-weight: 600; margin: 1px 0 4px; line-height: 1.35; }
+  .xt .xw span { color: var(--text-muted); font-weight: 400; }
+  .xt .xx { font-size: 13.5px; line-height: 1.6; color: #d4d8d4; white-space: pre-line; }
   .read { display: inline-block; font-size: 14px; font-weight: 700; color: var(--green); text-decoration: none; }
   .read:hover { color: #8fc89b; }
   .paper-missing { font-size: 14px; line-height: 1.6; color: #b9c0bb; }
@@ -137,7 +143,30 @@
       (site ? '<span class="pill outline">' + esc(site.toUpperCase()) + '</span>' : '') + '</div>' +
       '<h1 class="paper-title">' + esc(plain(row.title)) + '</h1>' +
       (soWhat ? '<p class="sowhat"><strong>So what:</strong> ' + esc(soWhat) + '</p>' : '') +
+      '<div id="xt"></div>' +
       (url ? '<a class="read" href="' + esc(url) + '" target="_blank" rel="noopener">↗ Read paper</a>' : '');
+    loadExpert(row.id || id);
+  }
+  // Contributing expert commentary, if the editor added one (extra; never blocks the page).
+  function loadExpert(cid) {
+    if (!/^[0-9a-f-]{36}$/i.test(String(cid || ''))) return;
+    try {
+      fetch(SB + '/rest/v1/rpc/get_expert_commentary', {
+        method: 'POST',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_alert_ids: [String(cid).toLowerCase()] })
+      }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+        var x = rows && rows[0], slot = document.getElementById('xt');
+        if (!x || !x.commentary || !slot) return;
+        var img = /^https:\/\//.test(x.photo_url || '') ? x.photo_url : '';
+        var ini = String(x.display_name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
+        var name = [x.display_name, x.credentials].filter(Boolean).join(', ');
+        slot.className = 'xt';
+        slot.innerHTML = (img ? '<img class="xp" src="' + esc(img) + '" alt="">' : '<div class="xp">' + esc(ini) + '</div>') +
+          '<div><div class="xl">Contributing Clinical Expert</div><div class="xw">' + esc(name) +
+          (x.affiliation ? ' <span>· ' + esc(x.affiliation) + '</span>' : '') + '</div><div class="xx">' + esc(x.commentary) + '</div></div>';
+      }).catch(function () {});
+    } catch (e) {}
   }
   function missing() {
     box.innerHTML = '<p class="paper-missing">This paper isn’t available here any more. You can browse every CarcinoS card in the <a href="/archive/">archive</a>.</p>';

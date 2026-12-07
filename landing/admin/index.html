@@ -543,6 +543,30 @@
       .card-actions { flex-direction: row; flex-wrap: wrap; }
       .add-modal-grid { grid-template-columns: 1fr; }
     }
+
+    /* ── CONTRIBUTING EXPERTS (added; self-contained) ── */
+    .ex-block { margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,0.15); }
+    .ex-block .edit-label { color: #3f6f48; font-size: 12px; }
+    .ex-block .edit-label span { color: #666 !important; }
+    .ex-block .ex-hint { color: #555; }
+    .ex-block .edit-checkbox-label { color: #333; }
+    .ex-block .ex-status { color: #3f6f48; }
+    .ex-hint { font-size: 12px; color: var(--grey); margin: -2px 0 10px; line-height: 1.5; }
+    .ex-status { font-size: 12px; color: var(--grey); margin-left: 8px; align-self: center; }
+    .ex-remove { background: none; border: 1px solid rgba(224,92,92,0.5); color: #e05c5c; border-radius: 8px;
+      padding: 9px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .ex-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+    .ex-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; background: rgba(255,255,255,0.03); }
+    .ex-item.inactive { opacity: 0.5; }
+    .ex-photo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+      background: rgba(114,163,122,0.2); display: flex; align-items: center; justify-content: center;
+      color: var(--green); font-weight: 700; font-size: 15px; }
+    .ex-meta { flex: 1; min-width: 0; font-size: 13px; color: #fff; line-height: 1.4; }
+    .ex-meta small { display: block; color: var(--grey); font-size: 12px; }
+    .ex-item button { background: none; border: 1px solid var(--border); color: var(--grey); border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .ex-preview { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
   </style>
 </head>
 <body>
@@ -588,6 +612,7 @@
       <span class="nav-week" id="navWeek"></span>
       <a class="nav-link" href="/admin/analytics/" target="_blank" rel="noopener">Analytics &#8599;</a>
       <a class="nav-link" href="/education/" target="_blank" rel="noopener">Education builder &#8599;</a>
+      <button class="add-article-btn" id="expertsBtn" type="button">Experts</button>
       <button class="add-article-btn" id="addArticleBtn">+ Add Article</button>
       <button class="add-conference-btn" id="addConferenceBtn">+ Add Conference Abstract</button>
       <button class="nav-logout" id="logoutBtn">Sign out</button>
@@ -599,6 +624,43 @@
     <div class="loading">Loading digest candidates…</div>
   </main>
 
+</div>
+
+<!-- ═══ CONTRIBUTING EXPERTS MODAL ═══ -->
+<div class="modal-overlay" id="expertsModal">
+  <div class="add-modal-card">
+    <div class="modal-title">Contributing experts</div>
+    <div class="modal-body" style="margin-bottom:16px;">People you add here appear in the pull-down on every card's Edit panel. Enter their name, credentials and affiliation exactly as they'd like them listed.</div>
+    <div class="ex-list" id="expertList"><div class="ex-hint">Loading…</div></div>
+
+    <div class="edit-label" id="expertFormTitle" style="font-size:12px;margin-bottom:10px;">Add an expert</div>
+    <div class="edit-row">
+      <div class="edit-label">Name <span style="color:var(--rejected)">*</span></div>
+      <input class="edit-input" type="text" id="expertName" placeholder="e.g. Jeffrey Brower" />
+    </div>
+    <div class="add-modal-grid">
+      <div class="edit-row">
+        <div class="edit-label">Credentials</div>
+        <input class="edit-input" type="text" id="expertCreds" placeholder="e.g. MD, PhD" />
+      </div>
+      <div class="edit-row">
+        <div class="edit-label">Affiliation</div>
+        <input class="edit-input" type="text" id="expertAffil" placeholder="e.g. Radiation Oncology Associates" />
+      </div>
+    </div>
+    <div class="edit-row">
+      <div class="edit-label">Headshot (cropped to a square automatically)</div>
+      <div class="ex-preview">
+        <div class="ex-photo" id="expertPhotoPreview">?</div>
+        <input type="file" id="expertPhoto" accept="image/*" style="font-size:13px;color:var(--grey);" />
+      </div>
+    </div>
+    <div class="add-modal-error" id="expertError"></div>
+    <div class="modal-actions">
+      <button class="modal-confirm" id="expertSaveBtn" type="button">Save expert</button>
+      <button class="modal-cancel" id="expertCloseBtn" type="button">Close</button>
+    </div>
+  </div>
 </div>
 
 <!-- ═══ ADD ARTICLE MODAL ═══ -->
@@ -960,6 +1022,7 @@ function init() {
     sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
   setupAuth();
+  try { setupExperts(); } catch (e) { console.error('setupExperts failed', e); }
 }
 
 // ─────────────────────────────────────────────
@@ -1152,6 +1215,7 @@ async function loadDashboard() {
     });
     renderDashboard();
     loadCoverageStats();  // async — fills coverage panel after main render
+    loadExpertData();     // async — fills the expert commentary boxes (non-critical)
   } catch (err) {
     document.getElementById('adminMain').innerHTML =
       `<div class="empty-state"><div class="empty-state-icon">⚠️</div>
@@ -1931,6 +1995,7 @@ function renderCard(c) {
           <button class="edit-save" data-id="${c.id}" data-action="save">Save changes</button>
           <button class="edit-cancel" data-id="${c.id}" data-action="cancel">Cancel</button>
         </div>
+        ${renderExpertBlock(c)}
       </div>
     </div>
   `;
@@ -2585,6 +2650,270 @@ async function handleConferenceSubmit() {
   renderDashboard();
   showToast(`${conferenceName} abstract added to queue ✓`, 'success');
   if (btn) { btn.disabled = false; btn.textContent = 'Add to queue'; }
+}
+
+// ─────────────────────────────────────────────
+// CONTRIBUTING EXPERTS — self-contained. Uses its own tables
+// (contributing_experts, alert_expert_commentary) and its own click handler
+// (data-exaction), so the existing card Save / Approve / Publish code is untouched.
+// If anything here fails, the rest of the portal keeps working.
+// ─────────────────────────────────────────────
+let experts = [];            // rows from contributing_experts
+let commentaryByAlert = {};  // alert_id -> { expert_id, commentary, visible }
+let expertDataState = 'loading'; // 'loading' | 'ready' | 'unavailable'
+let editingExpertId = null;
+let pendingExpertPhoto = null;   // Blob (square JPEG) waiting to upload
+const EX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function expertLine(e) {
+  if (!e) return '';
+  const name = [e.display_name, e.credentials].filter(Boolean).join(', ');
+  return e.affiliation ? `${name} · ${e.affiliation}` : name;
+}
+function expertInitials(e) {
+  return String(e?.display_name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function expertPhotoHtml(e) {
+  return e && e.photo_url
+    ? `<img class="ex-photo" src="${escHtml(e.photo_url)}" alt="">`
+    : `<div class="ex-photo">${escHtml(expertInitials(e))}</div>`;
+}
+
+async function loadExpertData() {
+  if (DEMO_MODE || !sbClient) { expertDataState = 'unavailable'; refreshExpertBlocks(); return; }
+  try {
+    const [ex, com] = await Promise.all([
+      sbClient.from('contributing_experts').select('*').order('display_name'),
+      sbClient.from('alert_expert_commentary').select('alert_id, expert_id, commentary, visible'),
+    ]);
+    if (ex.error || com.error) throw (ex.error || com.error);
+    experts = ex.data || [];
+    commentaryByAlert = {};
+    (com.data || []).forEach(r => { commentaryByAlert[r.alert_id] = r; });
+    expertDataState = 'ready';
+  } catch (err) {
+    console.warn('Expert commentary not available (has migration 22 been run?)', err);
+    expertDataState = 'unavailable';
+  }
+  refreshExpertBlocks();
+  renderExpertList();
+}
+
+function refreshExpertBlocks() {
+  document.querySelectorAll('.ex-block[data-alert]').forEach(el => {
+    const c = candidates.find(x => x.id === el.dataset.alert);
+    if (c) el.innerHTML = expertBlockInner(c);
+  });
+}
+
+function renderExpertBlock(c) {
+  return `<div class="ex-block" data-alert="${escHtml(c.id)}">${expertBlockInner(c)}</div>`;
+}
+
+function expertBlockInner(c) {
+  const head = `<div class="edit-label">Contributing expert commentary <span style="text-transform:none;letter-spacing:0;color:var(--grey-dim);font-weight:400;">(saved separately from the card)</span></div>`;
+  if (!EX_UUID.test(c.id)) return head + `<div class="ex-hint">Save this card first; commentary can be added once it's in the database.</div>`;
+  if (expertDataState === 'loading') return head + `<div class="ex-hint">Loading…</div>`;
+  if (expertDataState === 'unavailable') return head + `<div class="ex-hint">Expert commentary isn't set up yet (run migration 22 in Supabase).</div>`;
+  const cur = commentaryByAlert[c.id] || null;
+  const choices = experts.filter(e => e.active || (cur && cur.expert_id === e.id));
+  if (!choices.length) return head + `<div class="ex-hint">No experts yet. Click <strong>Experts</strong> in the top bar to add one.</div>`;
+  const opts = `<option value="">— Choose an expert —</option>` + choices.map(e =>
+    `<option value="${escHtml(e.id)}" ${cur && cur.expert_id === e.id ? 'selected' : ''}>${escHtml(expertLine(e))}</option>`).join('');
+  const visible = cur ? !!cur.visible : true;
+  return head + `
+    <div class="ex-hint">Shown on the website card and in the Archive. The email shows only the expert's photo and name with a link to read it on CarcinoS. Readers see it only once the card is published and "Show to readers" is ticked.</div>
+    <div class="edit-row"><select class="edit-select" id="exsel-${c.id}" style="max-width:100%;">${opts}</select></div>
+    <div class="edit-row"><textarea class="edit-input" id="extext-${c.id}" rows="4" maxlength="1500" placeholder="Expert's commentary on this paper…">${escHtml(cur ? cur.commentary : '')}</textarea></div>
+    <div class="edit-row"><label class="edit-checkbox-label"><input type="checkbox" id="exvis-${c.id}" ${visible ? 'checked' : ''}> Show to readers</label></div>
+    <div class="edit-actions">
+      <button class="edit-save" type="button" data-exaction="save" data-id="${c.id}">${cur ? 'Update commentary' : 'Save commentary'}</button>
+      ${cur ? `<button class="ex-remove" type="button" data-exaction="remove" data-id="${c.id}">Remove commentary</button>` : ''}
+      <span class="ex-status" id="exstatus-${c.id}">${cur ? (cur.visible ? 'Saved · visible to readers when published' : 'Saved · hidden from readers') : ''}</span>
+    </div>`;
+}
+
+async function handleExpertBlockClick(btn) {
+  const id = btn.dataset.id;
+  const act = btn.dataset.exaction;
+  if (!id || !EX_UUID.test(id)) return;
+  btn.disabled = true;
+  try {
+    if (act === 'save') {
+      const expert_id = document.getElementById(`exsel-${id}`).value;
+      const commentary = document.getElementById(`extext-${id}`).value.trim();
+      const visible = document.getElementById(`exvis-${id}`).checked;
+      if (!expert_id) { showToast('Choose an expert first', 'error'); return; }
+      if (!commentary) { showToast('Write the commentary first (or use Remove)', 'error'); return; }
+      const row = { alert_id: id, expert_id, commentary, visible, updated_at: new Date().toISOString() };
+      const { error } = await sbClient.from('alert_expert_commentary').upsert(row, { onConflict: 'alert_id' });
+      if (error) throw error;
+      commentaryByAlert[id] = row;
+      showToast(visible ? 'Expert commentary saved' : 'Expert commentary saved (hidden from readers)', 'success');
+    } else if (act === 'remove') {
+      if (!confirmRemove()) return;
+      const { error } = await sbClient.from('alert_expert_commentary').delete().eq('alert_id', id);
+      if (error) throw error;
+      delete commentaryByAlert[id];
+      showToast('Expert commentary removed', 'success');
+    }
+    refreshExpertBlocks();
+  } catch (err) {
+    console.error('expert commentary save failed', err);
+    showToast(`Commentary not saved: ${err.message || err}`, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+function confirmRemove() {
+  // window.confirm is avoided elsewhere in the portal; a second click is the confirmation.
+  const now = Date.now();
+  if (confirmRemove._t && now - confirmRemove._t < 4000) { confirmRemove._t = 0; return true; }
+  confirmRemove._t = now;
+  showToast('Click "Remove commentary" again to confirm', '');
+  return false;
+}
+
+// ── Experts modal ──
+function setupExperts() {
+  document.addEventListener('click', e => {
+    const btn = e.target.closest && e.target.closest('[data-exaction]');
+    if (btn) { e.preventDefault(); handleExpertBlockClick(btn); return; }
+    const ib = e.target.closest && e.target.closest('[data-exitem]');
+    if (ib) { e.preventDefault(); handleExpertItemClick(ib); }
+  });
+  document.getElementById('expertsBtn').addEventListener('click', openExpertsModal);
+  document.getElementById('expertCloseBtn').addEventListener('click', closeExpertsModal);
+  document.getElementById('expertsModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeExpertsModal(); });
+  document.getElementById('expertSaveBtn').addEventListener('click', saveExpert);
+  document.getElementById('expertPhoto').addEventListener('change', onExpertPhotoChosen);
+}
+
+function openExpertsModal() {
+  resetExpertForm();
+  renderExpertList();
+  document.getElementById('expertsModal').classList.add('open');
+  if (expertDataState !== 'ready') loadExpertData();
+}
+function closeExpertsModal() { document.getElementById('expertsModal').classList.remove('open'); }
+
+function renderExpertList() {
+  const box = document.getElementById('expertList');
+  if (!box) return;
+  if (expertDataState === 'loading') { box.innerHTML = '<div class="ex-hint">Loading…</div>'; return; }
+  if (expertDataState === 'unavailable') { box.innerHTML = '<div class="ex-hint">Expert commentary isn\'t set up yet. Run migration 22 in the Supabase SQL Editor, then reload this page.</div>'; return; }
+  if (!experts.length) { box.innerHTML = '<div class="ex-hint">No experts yet — add the first one below.</div>'; return; }
+  box.innerHTML = experts.map(e => `
+    <div class="ex-item ${e.active ? '' : 'inactive'}">
+      ${expertPhotoHtml(e)}
+      <div class="ex-meta">${escHtml([e.display_name, e.credentials].filter(Boolean).join(', '))}<small>${escHtml(e.affiliation || '')}${e.active ? '' : ' · hidden from pull-down'}</small></div>
+      <button type="button" data-exitem="edit" data-id="${escHtml(e.id)}">Edit</button>
+      <button type="button" data-exitem="toggle" data-id="${escHtml(e.id)}">${e.active ? 'Hide' : 'Show'}</button>
+    </div>`).join('');
+}
+
+async function handleExpertItemClick(btn) {
+  const e = experts.find(x => x.id === btn.dataset.id);
+  if (!e) return;
+  if (btn.dataset.exitem === 'edit') {
+    editingExpertId = e.id;
+    pendingExpertPhoto = null;
+    document.getElementById('expertFormTitle').textContent = `Edit ${e.display_name}`;
+    document.getElementById('expertName').value = e.display_name || '';
+    document.getElementById('expertCreds').value = e.credentials || '';
+    document.getElementById('expertAffil').value = e.affiliation || '';
+    document.getElementById('expertPhoto').value = '';
+    document.getElementById('expertPhotoPreview').outerHTML = expertPhotoHtml(e).replace('class="ex-photo"', 'class="ex-photo" id="expertPhotoPreview"');
+    document.getElementById('expertSaveBtn').textContent = 'Save changes';
+    document.getElementById('expertName').focus();
+  } else if (btn.dataset.exitem === 'toggle') {
+    btn.disabled = true;
+    const { error } = await sbClient.from('contributing_experts').update({ active: !e.active, updated_at: new Date().toISOString() }).eq('id', e.id);
+    btn.disabled = false;
+    if (error) { showToast(`Not saved: ${error.message}`, 'error'); return; }
+    e.active = !e.active;
+    renderExpertList(); refreshExpertBlocks();
+  }
+}
+
+function resetExpertForm() {
+  editingExpertId = null; pendingExpertPhoto = null;
+  document.getElementById('expertFormTitle').textContent = 'Add an expert';
+  ['expertName', 'expertCreds', 'expertAffil', 'expertPhoto'].forEach(i => { document.getElementById(i).value = ''; });
+  document.getElementById('expertPhotoPreview').outerHTML = '<div class="ex-photo" id="expertPhotoPreview">?</div>';
+  document.getElementById('expertError').textContent = '';
+  document.getElementById('expertSaveBtn').textContent = 'Save expert';
+}
+
+// Crop to a centred square and shrink to 320×320 JPEG (small enough for email).
+function squareJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = (img.naturalWidth - side) / 2;
+      const sy = Math.max(0, (img.naturalHeight - side) / 2 - side * 0.08); // keep a little more of the top (faces)
+      const cv = document.createElement('canvas'); cv.width = cv.height = 320;
+      cv.getContext('2d').drawImage(img, sx, Math.min(sy, img.naturalHeight - side), side, side, 0, 0, 320, 320);
+      URL.revokeObjectURL(url);
+      cv.toBlob(b => b ? resolve(b) : reject(new Error('Could not read that image')), 'image/jpeg', 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that image')); };
+    img.src = url;
+  });
+}
+
+async function onExpertPhotoChosen(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  try {
+    pendingExpertPhoto = await squareJpeg(f);
+    const prev = URL.createObjectURL(pendingExpertPhoto);
+    document.getElementById('expertPhotoPreview').outerHTML = `<img class="ex-photo" id="expertPhotoPreview" src="${prev}" alt="">`;
+  } catch (err) {
+    pendingExpertPhoto = null;
+    document.getElementById('expertError').textContent = err.message || String(err);
+  }
+}
+
+async function saveExpert() {
+  const errBox = document.getElementById('expertError');
+  const btn = document.getElementById('expertSaveBtn');
+  const display_name = document.getElementById('expertName').value.trim();
+  const credentials = document.getElementById('expertCreds').value.trim();
+  const affiliation = document.getElementById('expertAffil').value.trim();
+  errBox.textContent = '';
+  if (!display_name) { errBox.textContent = 'Name is required.'; return; }
+  if (expertDataState !== 'ready') { errBox.textContent = 'Expert tables not available yet — run migration 22 first.'; return; }
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const row = { display_name, credentials: credentials || null, affiliation: affiliation || null, updated_at: new Date().toISOString() };
+    if (pendingExpertPhoto) {
+      const path = `${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36))}.jpg`;
+      const up = await sbClient.storage.from('expert-photos').upload(path, pendingExpertPhoto, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw new Error(`Photo upload failed: ${up.error.message}`);
+      row.photo_url = sbClient.storage.from('expert-photos').getPublicUrl(path).data.publicUrl;
+    }
+    let res;
+    if (editingExpertId) {
+      res = await sbClient.from('contributing_experts').update(row).eq('id', editingExpertId).select().single();
+    } else {
+      res = await sbClient.from('contributing_experts').insert(row).select().single();
+    }
+    if (res.error) throw res.error;
+    const i = experts.findIndex(x => x.id === res.data.id);
+    if (i >= 0) experts[i] = res.data; else experts.push(res.data);
+    experts.sort((a, b) => String(a.display_name).localeCompare(String(b.display_name)));
+    showToast(editingExpertId ? 'Expert updated' : 'Expert added', 'success');
+    resetExpertForm();
+    renderExpertList(); refreshExpertBlocks();
+  } catch (err) {
+    errBox.textContent = err.message || String(err);
+  } finally {
+    btn.disabled = false;
+    if (btn.textContent === 'Saving…') btn.textContent = editingExpertId ? 'Save changes' : 'Save expert';
+  }
 }
 
 function showToast(msg, type = '') {

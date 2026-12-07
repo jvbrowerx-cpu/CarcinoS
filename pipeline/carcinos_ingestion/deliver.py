@@ -280,6 +280,31 @@ def build_email_html(
                 <a href="https://carcino-s.com/this-week/#card-{_esc(str(a.id))}" style="display:block;background:#eef4ee;border-left:3px solid #4f8a5a;border-radius:4px;padding:7px 12px;font-size:12.5px;color:{text_dark};text-decoration:none;font-family:Helvetica,Arial,sans-serif;"><span style="color:#1db84a;font-size:13px;">&#9679;</span> <strong>Care team</strong> <span style="color:#3f4f43;">&middot; {_esc(ct_sources)} &mdash; details on the card &#8599;</span></a>
               </td></tr>"""
 
+        # Contributing expert — photo, name and a link; the commentary itself is on the site
+        expert_row = ""
+        _x = getattr(a, "expert", None)
+        if _x:
+            _photo = _x.get("photo_url") or ""
+            _photo_html = (
+                f'<img src="{_esc(_photo)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border-radius:50%;border:2px solid #72a37a;">'
+                if _photo.startswith("https://") else
+                '<div style="width:48px;height:48px;border-radius:50%;border:2px solid #72a37a;background:#4f8a5a;"></div>'
+            )
+            _aff = f' &middot; {_esc(_x.get("affiliation"))}' if _x.get("affiliation") else ""
+            expert_row = f"""
+              <tr><td style="padding-bottom:12px;">
+                <a href="https://carcino-s.com/this-week/#card-{_esc(str(a.id))}" style="display:block;background:#eef4ee;border-left:3px solid #4f8a5a;border-radius:4px;padding:8px 12px;text-decoration:none;">
+                  <table cellpadding="0" cellspacing="0" border="0"><tr>
+                    <td style="vertical-align:middle;padding-right:10px;">{_photo_html}</td>
+                    <td style="vertical-align:middle;font-family:Helvetica,Arial,sans-serif;">
+                      <span style="font-size:10px;font-weight:700;letter-spacing:0.8px;color:#3f6f48;">EXPERT COMMENTARY</span><br>
+                      <span style="font-size:12.5px;font-weight:700;color:{text_dark};">{_esc(_expert_name(_x))}</span><span style="font-size:12px;color:#3f4f43;">{_aff}</span><br>
+                      <span style="font-size:12.5px;font-weight:700;color:#4f8a5a;">Read it on CarcinoS &#8599;</span>
+                    </td>
+                  </tr></table>
+                </a>
+              </td></tr>"""
+
         # "Discuss on CarcinoS" deep-link, then Share buttons on their own line
         # (separate, padded buttons so they are easy to tap on a phone).
         mail_href, text_href = _share_links(a)
@@ -325,7 +350,7 @@ def build_email_html(
               {population_row}
               {study_row}
               {findings_row}
-              {one_liner_row}{care_team_row}
+              {one_liner_row}{expert_row}{care_team_row}
               {discuss_row}
               {bottom_row}
             </table>
@@ -506,6 +531,9 @@ def build_email_text(alerts: list, scope: str, week_label: str, headline: str = 
                 out.append(f"  Key finding: {a.effect_size}")
             if a.one_liner:
                 out.append(f"  So what: {a.one_liner}")
+            _x = getattr(a, "expert", None)
+            if _x:
+                out.append(f"  Expert commentary from {_expert_name(_x)}: https://carcino-s.com/this-week/#card-{a.id}")
             _ct = _care_team_sources(getattr(a, "care_team_rows", None))
             if _ct:
                 out.append(f"  Care team ({_ct}): https://carcino-s.com/this-week/#card-{a.id}")
@@ -635,6 +663,24 @@ def categories_from_pref_row(row: dict | None) -> frozenset:
     return categories_from_min_tier(row.get("min_tier"))
 
 
+def load_expert_commentary(sb) -> dict:
+    """alert_id (str) -> contributing-expert commentary row. Never raises.
+
+    Uses get_expert_commentary (migration 22), which returns only commentary the
+    editor switched on, on published cards. If the migration hasn't been run or
+    anything fails, returns {} and the email looks exactly as before."""
+    try:
+        rows = sb.rpc("get_expert_commentary", {"p_alert_ids": None}).execute().data or []
+        return {str(r["alert_id"]): r for r in rows if r.get("alert_id") and r.get("commentary")}
+    except Exception as e:
+        print(f"  [INFO] expert commentary not available ({e}); emails sent without it", file=sys.stderr)
+        return {}
+
+
+def _expert_name(x: dict) -> str:
+    return ", ".join(p for p in (x.get("display_name"), x.get("credentials")) if p)
+
+
 def load_email_categories(sb) -> dict:
     """user_id -> frozenset of emailed categories. Never raises."""
     rows = None
@@ -736,6 +782,11 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
     # Which categories each person wants emailed (default: Practice Impacting only).
     email_categories = load_email_categories(sb)
 
+    # Contributing-expert commentary, once for the whole run (empty if none / not set up).
+    expert_by_alert = load_expert_commentary(sb)
+    if expert_by_alert:
+        print(f"Expert commentary on {len(expert_by_alert)} published card(s)")
+
     for sub in subscribers:
         user_id  = sub["id"]
         email    = sub["email"]
@@ -809,6 +860,12 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
             continue
 
         print(f"    {len(alerts)} alert(s) | scope={scope}")
+
+        for a in alerts:
+            try:
+                a.expert = expert_by_alert.get(str(a.id))
+            except Exception:
+                pass
 
         if SHARE_LINKS:
             ensure_share_cards(sb, alerts, share_cards_done, SITE_LABEL, dry_run=dry_run)

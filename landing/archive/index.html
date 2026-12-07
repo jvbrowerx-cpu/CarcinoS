@@ -162,6 +162,15 @@
   /* Filled dot = this card has care-team detail to expand (same green as a liked thumb) */
   .ct-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #39ff6e; border: 1px solid #1db84a; margin-right: 6px; vertical-align: 0; box-shadow: 0 0 0 2px rgba(57,255,110,0.18); }
   .ct-rows { padding: 0 12px 10px; }
+  /* Contributing expert commentary (only appears on cards that have it) */
+  .expert-take { display: flex; gap: 12px; align-items: center; border-left: 3px solid #4f8a5a; background: rgba(255,255,255,0.55); border-radius: 6px; padding: 10px 12px; margin: 2px 0 10px; }
+  .expert-take[hidden] { display: none; }
+  .expert-take .ex-ph { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 2px solid #72a37a; background: #4f8a5a; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .expert-take .ex-lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #3f6f48; }
+  .expert-take .ex-who { font-size: 12.5px; color: #1a2e1a; font-weight: 600; line-height: 1.35; margin: 1px 0 4px; }
+  .expert-take .ex-who span { font-weight: 400; color: #4a5f4a; }
+  .expert-take .ex-txt { font-size: 13.5px; color: #2e4a2e; line-height: 1.55; white-space: pre-line; }
+
   .ct-row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(79,138,90,0.15); }
   .ct-row:first-child { border-top: none; }
   .ct-k { font-size: 11.5px; font-weight: 700; color: #3b5e3f; text-transform: uppercase; letter-spacing: .04em; padding-top: 1px; }
@@ -617,6 +626,7 @@ const SITE_LABEL = {
 
 const PAGE_SIZE = 20;
 let allAlerts = [];
+let expertByAlert = {};  // alert id -> expert commentary (filled after load)
 let filteredAlerts = [];
 let activeTier = 'all';
 let activeSite = 'all';
@@ -880,6 +890,7 @@ function renderCard(c) {
       ${regimenText ? `<div class="card-field"><strong>Study / regimen</strong> (high level): ${escHtml(regimenText)}</div>` : ''}
       ${keyFindings || toxicity ? `<div class="card-field"><strong>Key findings:</strong> ${keyFindings}${toxicity ? `<br>${toxicity}` : ''}</div>` : ''}
       ${c.one_liner ? `<div class="card-field"><strong>So what (clinical implication):</strong> ${escHtml(c.one_liner)}</div>` : ''}
+      ${expertByAlert[c.id] ? `<div class="expert-take">${expertTakeHtml(expertByAlert[c.id])}</div>` : ''}
       ${renderCareTeamRows(c.care_team_rows)}
       <div class="card-footer">
         <div class="card-tags">
@@ -949,6 +960,35 @@ async function init() {
 
   // Load archive content after auth state is known.
   await loadArchive();
+  // Expert commentary is loaded separately; cards redraw only if there is some.
+  expertByAlert = await fetchExpertCommentary(null);
+  if (Object.keys(expertByAlert).length) render();
+}
+
+// ── Contributing expert commentary ─────────────────────────────────────────
+// Read-only. Fetched separately after the cards draw; if it fails, cards look
+// exactly as before. Only switched-on commentary on published cards is returned.
+function expertTakeHtml(x) {
+  if (!x || !x.commentary) return '';
+  const safeImg = typeof x.photo_url === 'string' && /^https:\/\//.test(x.photo_url) ? x.photo_url : '';
+  const initials = String(x.display_name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const name = [x.display_name, x.credentials].filter(Boolean).join(', ');
+  const photo = safeImg
+    ? `<img class="ex-ph" src="${escHtml(safeImg)}" alt="${escHtml(x.display_name || '')}" loading="lazy">`
+    : `<div class="ex-ph" aria-hidden="true">${escHtml(initials)}</div>`;
+  return `${photo}<div><div class="ex-lbl">Contributing Clinical Expert</div>
+    <div class="ex-who">${escHtml(name)}${x.affiliation ? ` <span>· ${escHtml(x.affiliation)}</span>` : ''}</div>
+    <div class="ex-txt">${escHtml(x.commentary)}</div></div>`;
+}
+async function fetchExpertCommentary(alertIds) {
+  const out = {};
+  if (!sbClient) return out;
+  try {
+    const { data, error } = await sbClient.rpc('get_expert_commentary', { p_alert_ids: alertIds && alertIds.length ? alertIds : null });
+    if (error) return out;
+    (data || []).forEach(r => { out[r.alert_id] = r; });
+  } catch (_) { /* non-critical */ }
+  return out;
 }
 
 const script = document.createElement('script');

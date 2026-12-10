@@ -136,10 +136,10 @@
     <div class="top">
       <div><h2 class="h">Members</h2><p class="sub">Name from their profile, or email if no name was entered</p></div>
       <label class="label" style="display:flex;flex-direction:column;gap:4px;text-transform:none;letter-spacing:0;font-weight:400;">Search members
-        <input type="text" id="memberSearch" placeholder="Name or email" style="width:240px;"></label>
+        <input type="text" id="memberSearch" placeholder="Name, email or institution" style="width:240px;"></label>
     </div>
     <div class="tbl-wrap"><table style="min-width:760px;">
-      <thead><tr><th>Member</th><th>Last active</th><th class="num">Visits</th><th class="num">Weeks active (of 4)</th>
+      <thead><tr><th>Member</th><th>Credentials</th><th>Institution</th><th>Last active</th><th class="num">Visits</th><th class="num">Weeks active (of 4)</th>
         <th class="num">Read-paper clicks</th><th class="num">Likes</th><th class="num">Comments</th><th>Most-engaged site</th></tr></thead>
       <tbody id="memberRows"></tbody>
     </table></div>
@@ -306,12 +306,16 @@
   }
   function renderMembers() {
     var q = ($('memberSearch').value || '').trim().toLowerCase();
-    var list = members.filter(function (m) { return !q || String(m.display_name || '').toLowerCase().indexOf(q) !== -1; });
+    var list = members.filter(function (m) {
+      return !q || [m.display_name, m.credentials, m.institution].join(' ').toLowerCase().indexOf(q) !== -1;
+    });
     $('memberRows').innerHTML = list.length ? list.map(function (m) {
-      return '<tr><td style="font-weight:600">' + esc(m.display_name) + '</td><td class="muted">' + esc(fmtTime(m.last_active)) + '</td>' +
+      return '<tr><td style="font-weight:600">' + esc(m.display_name) + '</td>' +
+        '<td class="muted">' + esc(m.credentials || '—') + '</td><td class="muted">' + esc(m.institution || '—') + '</td>' +
+        '<td class="muted">' + esc(fmtTime(m.last_active)) + '</td>' +
         '<td class="num">' + n(m.visits) + '</td><td class="num">' + n(m.weeks_active) + '</td><td class="num">' + n(m.read_paper) + '</td>' +
         '<td class="num">' + n(m.likes) + '</td><td class="num">' + n(m.comments) + '</td><td class="muted">' + esc(m.top_site || '—') + '</td></tr>';
-    }).join('') : '<tr><td colspan="8" class="empty">No members match.</td></tr>';
+    }).join('') : '<tr><td colspan="10" class="empty">No members match.</td></tr>';
   }
   function tierClass(t) { return t === 'Practice-Impacting' ? 'tier-a' : t === 'Incremental' ? 'tier-b' : 'tier-c'; }
   function renderStudies(rows) {

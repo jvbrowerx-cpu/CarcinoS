@@ -393,12 +393,24 @@ def build_email_html(
         body_rows = '<tr><td style="text-align:center;padding:24px;color:rgba(255,255,255,0.3);font-size:13px;border:1px dashed rgba(255,255,255,0.08);border-radius:10px;">No new updates matched your preferences this week.</td></tr>'
 
     total = len(alerts)
+    _updates = f'{total} update{"s" if total != 1 else ""}'
+    if headline == "Weekly Digest":
+        # Weekly email: unchanged.
+        header_line = (
+            f'{_esc(headline)} &middot; {_esc(week_label)} &middot; {_updates}'
+            + (f" &middot; <strong style='color:rgba(255,255,255,0.75);'>{papers_scanned:,} papers scanned</strong>" if papers_scanned > 0 else "")
+            + " &middot; Sent on Tuesdays"
+        )
+    else:
+        # Meeting special edition: "Meeting Highlights · SABCS 2026 · 14 updates"
+        # (no weekly paper count, no "Sent on Tuesdays").
+        header_line = f'{_esc(headline)} &middot; {_esc(week_label)} &middot; {_updates}'
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>CarcinoS Weekly Digest &middot; {_esc(week_label)}</title>
+  <title>CarcinoS {_esc(headline)} &middot; {_esc(week_label)}</title>
   <style>{_EMAIL_CSS}</style>
 </head>
 <body style="background-color:#060609;margin:0;padding:0;">
@@ -415,7 +427,7 @@ def build_email_html(
         </td>
         <td valign="middle" style="padding-left:12px;">
           <p style="margin:0;font-size:20px;font-weight:700;color:#ffffff;font-family:Helvetica,Arial,sans-serif;letter-spacing:-0.3px;">Carcino<span style="color:#72a37a;">S</span></p>
-          <p style="margin:0;font-size:12px;color:rgba(255,255,255,0.45);font-family:Helvetica,Arial,sans-serif;">{_esc(headline)} &middot; {_esc(week_label)} &middot; {total} update{"s" if total != 1 else ""}{f" &middot; <strong style='color:rgba(255,255,255,0.75);'>{papers_scanned:,} papers scanned</strong>" if papers_scanned > 0 else ""} &middot; Sent on Tuesdays</p>
+          <p style="margin:0;font-size:12px;color:rgba(255,255,255,0.45);font-family:Helvetica,Arial,sans-serif;">{header_line}</p>
         </td>
       </tr>
     </table>
@@ -707,7 +719,7 @@ def filter_to_categories(alerts: list, categories) -> list:
 # Main delivery loop
 # ---------------------------------------------------------------------------
 
-def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_email: str | None = None, label: str | None = None, subject_override: str | None = None) -> dict:
+def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_email: str | None = None, label: str | None = None, subject_override: str | None = None, cards_since: "datetime | None" = None) -> dict:
     """
     Fetch all opted-in subscribers, pull their filtered alert feeds, and deliver.
 
@@ -759,7 +771,7 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
 
     if label:
         week_label = label
-    headline = label if label else "Weekly Digest"
+    headline = "Meeting Highlights" if label else "Weekly Digest"
 
     stats = {"total": len(subscribers), "email_sent": 0, "push_sent": 0, "skipped": 0, "errors": 0}
 
@@ -796,7 +808,7 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
         print(f"  → {email} | delivery={delivery}")
 
         try:
-            alerts, scope = fetch_for_user(config, user_id=user_id, days=days, as_of=as_of)
+            alerts, scope = fetch_for_user(config, user_id=user_id, days=days, as_of=as_of, since=cards_since)
         except Exception as e:
             print(f"    [ERROR] fetch_for_user failed: {e}", file=sys.stderr)
             stats["errors"] += 1
@@ -817,7 +829,10 @@ def run_delivery(config: Config, days: int = 7, dry_run: bool = False, user_emai
             except ValueError:
                 return True  # unparseable → keep
         before = len(alerts)
-        alerts = [a for a in alerts if _recent_enough(a)]
+        if cards_since is None:
+            # Weekly digest only. A meeting edition is already limited to cards
+            # published since --cards-since, so this check is not applied there.
+            alerts = [a for a in alerts if _recent_enough(a)]
         dropped = before - len(alerts)
         if dropped:
             print(f"    Dropped {dropped} alert(s) with pub_date older than {pub_cutoff}")
@@ -934,6 +949,9 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="If set, only deliver to this subscriber (one-off send).")
     p.add_argument("--label", type=str, default=None,
         help="Override the week label and email headline (e.g. 'ASTRO 2026').")
+    p.add_argument("--cards-since", type=str, default=None,
+        help="Meeting editions: include only cards published on/after this date "
+             "(YYYY-MM-DD, Eastern). Keeps this week's regular cards out.")
     p.add_argument("--subject", type=str, default=None,
         help="Override the email subject line entirely.")
     return p
@@ -942,7 +960,14 @@ def _build_argparser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _build_argparser().parse_args(argv)
     cfg  = Config.from_env()
-    run_delivery(cfg, days=args.days, dry_run=args.dry_run, user_email=args.user_email, label=args.label, subject_override=args.subject)
+    cards_since = None
+    if args.cards_since:
+        from zoneinfo import ZoneInfo
+        d = date.fromisoformat(args.cards_since)
+        # Midnight Eastern on that date.
+        cards_since = datetime(d.year, d.month, d.day, tzinfo=ZoneInfo("America/New_York"))
+        print(f"Meeting edition: only cards published since {cards_since.isoformat()}")
+    run_delivery(cfg, days=args.days, dry_run=args.dry_run, user_email=args.user_email, label=args.label, subject_override=args.subject, cards_since=cards_since)
     return 0
 
 

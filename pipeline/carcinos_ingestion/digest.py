@@ -176,6 +176,7 @@ def fetch_for_user(
     user_id: str,
     days: int = 7,
     as_of: Optional[date] = None,
+    since: Optional[datetime] = None,
 ) -> tuple[list[FlatAlert], str]:
     """Fetch published alerts for a specific user, applying their scope + site + tier preferences.
 
@@ -204,8 +205,10 @@ def fetch_for_user(
         as_of = date.today()
     # Anchor to Monday of the current week so the digest never reaches into
     # the prior week, regardless of which day the delivery script runs.
-    monday = _monday_of_week(as_of)
-    since = datetime.combine(monday, datetime.min.time(), tzinfo=timezone.utc)
+    if since is None:
+        monday = _monday_of_week(as_of)
+        since = datetime.combine(monday, datetime.min.time(), tzinfo=timezone.utc)
+    # (A meeting special edition passes its own start time — see deliver --cards-since.)
 
     resp = sb.rpc("get_user_feed_for_digest", {
         "p_user_id": user_id,

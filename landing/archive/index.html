@@ -108,6 +108,11 @@
   .filter-btn:hover { color: var(--white); border-color: rgba(255,255,255,0.25); }
   .filter-btn.active { background: var(--green-dim); border-color: var(--green-border); color: var(--green); }
   .filter-divider { width: 1px; background: var(--border); margin: 0 4px; }
+  /* Meeting data (cards added with the admin "Add Conference Abstract" form) */
+  .meeting-row { display: none; gap: 8px; flex-wrap: wrap; margin: -16px 0 28px; }
+  .meeting-row.show { display: flex; }
+  .meet-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: #8a6d1f; background: #fbf3dc; border: 1px solid #ecd9a0; border-radius: 4px; padding: 1px 6px; }
 
   /* ── results count ── */
   .results-meta {
@@ -485,7 +490,10 @@
     <button class="filter-btn" data-filter="range" data-value="3m">Last 3 months</button>
     <button class="filter-btn active" data-filter="range" data-value="6m">Last 6 months</button>
     <button class="filter-btn" data-filter="range" data-value="all">All time</button>
+    <div class="filter-divider"></div>
+    <button class="filter-btn" data-filter="source" data-value="meeting" id="meetingBtn">Meeting data</button>
   </div>
+  <div class="meeting-row" id="meetingRow"></div>
 
   <div class="results-meta" id="resultsMeta"></div>
   <div id="archiveRoot"><div class="loading">Loading archive…</div></div>
@@ -631,6 +639,17 @@ let filteredAlerts = [];
 let activeTier = 'all';
 let activeSite = 'all';
 let activeRange = '6m';
+let activeSource = 'all';    // 'all' | 'meeting'
+let activeMeeting = 'all';   // a meeting name, e.g. 'SABCS 2026'
+
+// A meeting card is one added with the admin "Add Conference Abstract" form:
+// manually added, with a conference name, and not an FDA approval card
+// (the FDA form also uses conference_source, set to 'FDA').
+function meetingName(s) {
+  const c = (s && typeof s.conference_source === 'string') ? s.conference_source.trim() : '';
+  if (!c || c.toUpperCase() === 'FDA' || s.is_manually_added !== true) return '';
+  return c;
+}
 let searchQuery = '';
 let displayCount = PAGE_SIZE;
 
@@ -740,6 +759,7 @@ async function loadArchive() {
       p_value_or_ci: kr.p_value_or_ci || '',
       toxicity_qol_signal: kr.toxicity_qol_signal || '',
       source_url: src0.url || (src0.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${src0.pmid}/` : ''),
+      meeting: meetingName(s),
     };
   });
 
@@ -751,7 +771,24 @@ async function loadArchive() {
     return new Date(b.sort_date) - new Date(a.sort_date);
   });
 
+  buildMeetingRow();
   applyFilters();
+}
+
+// Meeting pills, built from the meetings present (newest meeting first).
+function buildMeetingRow() {
+  const latest = {};
+  allAlerts.forEach(a => {
+    if (!a.meeting) return;
+    const t = a.sort_date ? new Date(a.sort_date).getTime() : 0;
+    if (!(a.meeting in latest) || t > latest[a.meeting]) latest[a.meeting] = t;
+  });
+  const names = Object.keys(latest).sort((x, y) => latest[y] - latest[x]);
+  const row = document.getElementById('meetingRow');
+  row.innerHTML = [`<button class="filter-btn${activeMeeting === 'all' ? ' active' : ''}" data-filter="meeting" data-value="all">All meetings</button>`]
+    .concat(names.map(n => `<button class="filter-btn${activeMeeting === n ? ' active' : ''}" data-filter="meeting" data-value="${escHtml(n)}">${escHtml(n)}</button>`))
+    .join('');
+  if (!names.length) row.innerHTML = '<span style="font-size:12px;color:var(--grey);padding:6px 2px;">No meeting cards yet.</span>';
 }
 
 // ─────────────────────────────────────────────
@@ -765,6 +802,11 @@ function applyFilters() {
   filteredAlerts = allAlerts.filter(a => {
     // Date range filter
     if (rangeCutoff && (!a.sort_date || new Date(a.sort_date) < rangeCutoff)) return false;
+    // Meeting data filter
+    if (activeSource === 'meeting') {
+      if (!a.meeting) return false;
+      if (activeMeeting !== 'all' && a.meeting !== activeMeeting) return false;
+    }
     // Tier filter
     if (activeTier !== 'all' && a.tier !== activeTier) return false;
     // Site filter — use only confirmed DB code, no keyword inference
@@ -884,6 +926,7 @@ function renderCard(c) {
         ${c.journal ? `<span><strong>Journal:</strong> <em>${escHtml(c.journal)}</em></span>` : ''}
         ${c.pub_date ? `<span><strong>Date:</strong> ${escHtml(c.pub_date)}</span>` : ''}
         ${siteLabel ? `<span>${siteLabel}</span>` : ''}
+        ${c.meeting ? `<span class="meet-badge">${escHtml(c.meeting)} · Meeting abstract</span>` : ''}
       </div>
       <div class="card-title"><strong>Title:</strong> ${escHtml(c.title)}</div>
       ${c.population ? `<div class="card-field"><strong>Relevant population:</strong> ${escHtml(c.population)}</div>` : ''}
@@ -924,7 +967,25 @@ document.getElementById('filterRow').addEventListener('click', e => {
   } else if (filter === 'range') {
     activeRange = value;
     document.querySelectorAll('[data-filter="range"]').forEach(b => b.classList.remove('active'));
+  } else if (filter === 'source') {
+    // Toggle: click once to show only meeting cards, again to go back to all.
+    activeSource = activeSource === 'meeting' ? 'all' : 'meeting';
+    activeMeeting = 'all';
+    btn.classList.toggle('active', activeSource === 'meeting');
+    document.getElementById('meetingRow').classList.toggle('show', activeSource === 'meeting');
+    buildMeetingRow();
+    applyFilters();
+    return;
   }
+  btn.classList.add('active');
+  applyFilters();
+});
+
+document.getElementById('meetingRow').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn) return;
+  activeMeeting = btn.dataset.value;
+  document.querySelectorAll('#meetingRow .filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   applyFilters();
 });

@@ -142,6 +142,14 @@
             </div>
           </div>
           <div class="sec">
+            <p class="label">Source</p>
+            <div class="chips" id="sourceChips">
+              <button class="chip" data-source="all" aria-pressed="true">All findings</button>
+              <button class="chip" data-source="meeting">Meeting data only</button>
+            </div>
+            <div class="chips" id="meetingChips" style="margin-top:8px" hidden></div>
+          </div>
+          <div class="sec">
             <p class="label">Audience</p>
             <select id="audience">
               <option value="all">All oncology</option>
@@ -269,7 +277,16 @@ const stripTags = u => u.replace(/\?utm_source=chatgpt\.com&/gi, '?').replace(/[
 const safeUrl = u => (typeof u === 'string' && /^https?:\/\//i.test(u.trim())) ? stripTags(u.trim()) : '';
 
 let sb = null, access = null, all = [], view = [], selected = new Set(), order = [];
-let state = { sites: new Set(), months: 6, from: '', to: '' };
+let state = { sites: new Set(), months: 6, from: '', to: '', source: 'all', meeting: 'all' };
+
+// A meeting card is one added with the admin "Add Conference Abstract" form:
+// manually added, with a conference name, and not an FDA approval card
+// (the FDA form also uses conference_source, set to 'FDA').
+function meetingName(s) {
+  const c = (s && typeof s.conference_source === 'string') ? s.conference_source.trim() : '';
+  if (!c || c.toUpperCase() === 'FDA' || s.is_manually_added !== true) return '';
+  return c;
+}
 let logoData = null, titleEdited = false, editors = [], edLogoTarget = null;
 
 function show(id, on) { $(id).hidden = !on; }
@@ -364,6 +381,7 @@ function mapRow(row) {
     evidence: clean(s.evidence_strength || res.evidence_strength),
     population: clean(s.population), regimen, findings: [findings.replace(/[.;\s]+$/, ''), tox].filter(Boolean).join('. '),
     soWhat: clean(s.carcinos_one_liner), paper, pubmed,
+    meeting: meetingName(s),
   };
 }
 async function loadArchive() {
@@ -379,6 +397,7 @@ async function loadArchive() {
     if (!data || data.length < PAGE) break;
   }
   all = rows.map(mapRow).sort((x, y) => (y.sortDate ? Date.parse(y.sortDate) : 0) - (x.sortDate ? Date.parse(x.sortDate) : 0));
+  buildMeetingChips();
   applyFilters();
 }
 
@@ -400,6 +419,39 @@ function buildSiteChips() {
   mk('all', 'All sites');
   Object.entries(SITE_LABEL).forEach(([k, v]) => mk(k, v));
 }
+// Meeting chips, built from the meetings present (newest meeting first).
+function buildMeetingChips() {
+  const latest = {};
+  all.forEach(c => {
+    if (!c.meeting) return;
+    const t = c.sortDate ? Date.parse(c.sortDate) : 0;
+    if (!(c.meeting in latest) || t > latest[c.meeting]) latest[c.meeting] = t;
+  });
+  const names = Object.keys(latest).sort((x, y) => latest[y] - latest[x]);
+  const box = $('meetingChips'); box.innerHTML = '';
+  const mk = (val, label) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.dataset.meeting = val;
+    b.setAttribute('aria-pressed', String(state.meeting === val));
+    box.appendChild(b);
+  };
+  mk('all', 'All meetings');
+  names.forEach(n => mk(n, n));
+  if (!names.length) box.innerHTML = '<span class="note">No meeting cards yet.</span>';
+}
+$('sourceChips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('sourceChips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+  state.source = b.dataset.source; state.meeting = 'all';
+  buildMeetingChips();
+  show('meetingChips', state.source === 'meeting');
+  applyFilters();
+});
+$('meetingChips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('meetingChips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+  state.meeting = b.dataset.meeting;
+  applyFilters();
+});
 $('rangeChips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   $('rangeChips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
@@ -440,6 +492,10 @@ function applyFilters() {
   const r = range(); const q = $('keyword').value.trim().toLowerCase(); const aud = $('audience').value;
   view = all.filter(c => {
     if (!tiers.has(c.tier)) return false;
+    if (state.source === 'meeting') {
+      if (!c.meeting) return false;
+      if (state.meeting !== 'all' && c.meeting !== state.meeting) return false;
+    }
     if (state.sites.size && !state.sites.has(c.site)) return false;
     if (!c.sortDate) return false;
     const d = new Date(c.sortDate);
@@ -460,6 +516,10 @@ function autoTitle(tiers) {
   const siteNames = [...state.sites].map(s => SITE_LABEL[s] || s);
   const where = siteNames.length === 0 ? 'Oncology' : siteNames.length <= 2 ? siteNames.join(' & ') : 'Multi-site';
   const tl = tiers.size === 1 ? TIER_LABEL[[...tiers][0]] : (tiers.has('A') ? 'Practice-Impacting and Notable' : 'Notable');
+  if (state.source === 'meeting') {
+    if (state.meeting !== 'all') return state.meeting + (siteNames.length ? ' · ' + where : '') + ': Meeting Highlights';
+    return where + ': Meeting Highlights';
+  }
   return where + ': ' + tl + ' Updates';
 }
 function byId(id) { return all.find(c => c.id === id); }

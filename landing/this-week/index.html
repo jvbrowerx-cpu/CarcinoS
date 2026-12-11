@@ -500,6 +500,8 @@
     .nav-user-label { display: none; }
     .auth-modal { padding: 28px 20px; }
   }
+  /* Card opened from an email link: brief green outline so the reader knows which one. */
+  .card.card-target { box-shadow: 0 0 0 3px #7DA27D, 0 6px 24px rgba(0,0,0,0.12); transition: box-shadow 0.6s; }
 </style>
 </head>
 <body>
@@ -1169,11 +1171,45 @@ async function loadExpertCommentary(alertIds) {
   });
 }
 
+// Opening a link like /this-week/#card-<id> (e.g. "Discuss on CarcinoS" in the
+// email) must land on THAT card. Comments, likes and expert commentary load into
+// the cards after this runs and push the target down the page, so we keep the
+// target pinned in place while the page settles (up to ~10 s), stop as soon as the
+// reader scrolls themselves, and briefly highlight the card so it's unmistakable.
+let _hashPinStop = null;
 function scrollToHash() {
   const hash = window.location.hash; // e.g. "#card-<uuid>"
-  if (!hash) return;
-  const el = document.getElementById(hash.slice(1));
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!hash || !/^#card-/.test(hash)) return;
+  const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+  if (!el) return;
+  if (_hashPinStop) _hashPinStop();
+
+  const place = () => {
+    const nav = document.querySelector('nav');
+    const offset = (nav && getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight : 0) + 16;
+    const top = el.getBoundingClientRect().top + window.pageYOffset - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+  };
+  place();
+  el.classList.add('card-target');
+  setTimeout(() => el.classList.remove("card-target"), 5000);
+
+  let stopped = false;
+  const ro = ('ResizeObserver' in window) ? new ResizeObserver(() => { if (!stopped) place(); }) : null;
+  const root = document.getElementById('digestRoot');
+  if (ro && root) ro.observe(root);
+  const iv = setInterval(() => { if (!stopped) place(); }, 250);   // fallback for older browsers
+  const userEvents = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (ro) ro.disconnect();
+    clearInterval(iv);
+    userEvents.forEach(ev => window.removeEventListener(ev, stop, true));
+  };
+  userEvents.forEach(ev => window.addEventListener(ev, stop, { capture: true, passive: true }));
+  setTimeout(stop, 10000);
+  _hashPinStop = stop;
 }
 
 // ─────────────────────────────────────────────

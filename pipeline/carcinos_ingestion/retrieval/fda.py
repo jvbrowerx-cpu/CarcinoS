@@ -604,15 +604,14 @@ def _fetch_label_indication(app_number: str, timeout: int = 10) -> str:
 def _fetch_fda_via_llm(
     cutoff: date,
     openai_api_key: str,
-    model: str = "gpt-4o-mini-search-preview",
+    model: str | None = None,
 ) -> list[FDAItem]:
     """
     LLM web search supplement for recent FDA oncology approvals.
 
-    Uses the OpenAI Responses API with web_search_preview tool.  IMPORTANT: this
-    requires a model that supports web search — use gpt-4o-mini-search-preview
-    or gpt-4o-search-preview.  Standard gpt-4o-mini does NOT support
-    web_search_preview and will throw a 400 error that is silently swallowed.
+    Uses the OpenAI Responses API with the web search tool on the search model
+    (models.search_model(), default gpt-6-luna). The previous default,
+    gpt-4o-mini-search-preview, was shut down on July 23, 2026.
 
     Runs alongside the HTML scrape + OpenFDA API; results are merged by URL dedup.
     """
@@ -647,46 +646,12 @@ def _fetch_fda_via_llm(
 
     try:
         client = OpenAI(api_key=openai_api_key)
-        try:
-            response = client.responses.create(
-                model=model,
-                tools=[{"type": "web_search_preview"}],
-                input=prompt,
-            )
-            raw = response.output_text or ""
-        except Exception as primary_exc:
-            primary_err = str(primary_exc)
-            log.error(
-                "FDA LLM fallback: model='%s' failed: %s", model, primary_err
-            )
-            # If the primary model is not found / not supported, try the full
-            # search-preview variant as a one-time fallback.
-            fallback_model = (
-                "gpt-4o-search-preview"
-                if "mini" in model
-                else "gpt-4o-mini-search-preview"
-            )
-            if fallback_model == model:
-                return []
-            log.warning(
-                "FDA LLM fallback: retrying with fallback model '%s'", fallback_model
-            )
-            try:
-                response = client.responses.create(
-                    model=fallback_model,
-                    tools=[{"type": "web_search_preview"}],
-                    input=prompt,
-                )
-                raw = response.output_text or ""
-            except Exception as fallback_exc:
-                log.error(
-                    "FDA LLM fallback: fallback model '%s' also failed: %s",
-                    fallback_model, fallback_exc,
-                )
-                return []
     except Exception as exc:
         log.error("FDA LLM fallback: OpenAI client init failed: %s", exc)
         return []
+    from ..models import web_search_text, search_model, SEARCH_DEFAULT
+    raw = web_search_text(client, model or search_model(), prompt,
+                          fallback_model=SEARCH_DEFAULT, label="FDA LLM fallback")
 
     if not raw:
         log.warning("FDA LLM fallback: empty response")
@@ -742,7 +707,7 @@ def fetch_fda_oncology_items(
     reference_date: Optional[date] = None,
     enrich_abstracts: bool = True,  # kept for API compat; page scrape already has full text
     openai_api_key: Optional[str] = None,
-    llm_model: str = "gpt-4o-mini-search-preview",
+    llm_model: str | None = None,
 ) -> list[FDAItem]:
     """
     Fetch FDA oncology approval items within the lookback window.
@@ -882,7 +847,7 @@ def retrieve_fda_records(
     reference_date: Optional[date] = None,
     enrich_abstracts: bool = True,
     openai_api_key: Optional[str] = None,
-    llm_model: str = "gpt-4o-mini-search-preview",
+    llm_model: str | None = None,
 ) -> list[PubMedRecord]:
     """
     Main entry point for the FDA ingestion lane.

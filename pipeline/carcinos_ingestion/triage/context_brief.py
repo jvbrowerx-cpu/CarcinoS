@@ -220,7 +220,7 @@ def generate_context_brief(
 
     try:
         result = client.structured(
-            model=client.triage_model,   # gpt-4o-mini
+            model=client.triage_model,   # gpt-6-luna by default
             system=_BRIEF_SYSTEM,
             user=user_msg,
             schema=_BRIEF_SCHEMA,
@@ -247,12 +247,9 @@ def generate_context_brief(
             seen.add(t.lower())
             new_trials.append(t)
 
-    # Cost estimate (gpt-4o-mini: $0.15/1M in, $0.60/1M out)
-    usage = result.usage
-    cost = (
-        usage.get("prompt_tokens", 0)     * 0.15 / 1_000_000
-        + usage.get("completion_tokens", 0) * 0.60 / 1_000_000
-    )
+    # Cost estimate (prices in models.py)
+    from ..models import cost_usd
+    cost = cost_usd(result.usage, client.triage_model)
 
     log.info(
         "[%s] context_brief → %d new trials added (reasoning: %s)",

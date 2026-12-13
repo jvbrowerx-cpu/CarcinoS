@@ -489,26 +489,9 @@ def decide_notify(tier: str, parsed: dict) -> bool:
 
 
 def _estimate_pass2_cost(usage: dict, model: str = "") -> float:
-    """
-    Token-based cost estimate using published OpenAI rates.
-    Rates are model-aware so the figure in pipeline_runs reflects reality.
-    These are for budget telemetry only — do not use for billing.
-    """
-    m = model.lower()
-    if "gpt-4o-mini" in m:
-        in_per_million, out_per_million = 0.15, 0.60
-    elif "gpt-4o" in m:
-        in_per_million, out_per_million = 2.50, 10.00
-    elif "gpt-4.1-mini" in m:
-        in_per_million, out_per_million = 0.40, 1.60
-    elif "gpt-4.1" in m:
-        in_per_million, out_per_million = 2.00, 8.00
-    else:
-        # Unknown / future model — use gpt-4o rates as a conservative estimate
-        in_per_million, out_per_million = 2.50, 10.00
-    pt = usage.get("prompt_tokens", 0)
-    ct = usage.get("completion_tokens", 0)
-    return (pt / 1e6) * in_per_million + (ct / 1e6) * out_per_million
+    """Token-based cost estimate for pipeline_runs telemetry (not billing). Prices in models.py."""
+    from ..models import cost_usd
+    return cost_usd(usage, model)
 
 
 # ---------------------------------------------------------------------------

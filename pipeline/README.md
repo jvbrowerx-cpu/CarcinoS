@@ -20,12 +20,16 @@ This package implements the architecture described in *CarcinoS script and algor
    Canonical candidate object                    ← Step 2.6 (LLM never sees raw input)
             │
             ▼
-   Pass 1 LLM triage (gpt-4o-mini, strict JSON)  ← Step 3 Pass 1
+   Pass 1 LLM triage (gpt-6-luna, strict JSON)   ← Step 3 Pass 1
             │
             ▼ (only if KEEP rules pass)
-   Pass 2 LLM deep review (gpt-4o, strict JSON)  ← Step 3 Pass 2
+   Pass 2 LLM deep review (gpt-6-luna, strict JSON) ← Step 3 Pass 2
             │  + quote-grounding check
             │  + code-enforced tier mapping
+            ▼
+   Card writer, A/B/C only (gpt-6.1-sol)         ← rewrites card text; numbers
+            │                                       checked against the paper;
+            │                                       tier never changed
             ▼
    Supabase: alerts (status = EXTRACTED)         ← awaits founder editor approval
 ```
@@ -212,3 +216,18 @@ carcinos_ingestion/
   populate `landmark_trials` for the retrospective validation gate.
 - Eval harness — run a held-out set of known-good and known-noise PMIDs
   weekly and track precision/recall vs human editor decisions.
+
+
+## Models (Dec 2026)
+
+GPT-4o and GPT-4o-mini shut down on Jan 14, 2027, and the gpt-4o search-preview
+models were already shut down on Jul 23, 2026. Defaults and the approved list
+live in `carcinos_ingestion/models.py`; override with repository variables or
+env vars if needed:
+
+| Env var | Default | Used for |
+|---|---|---|
+| CARCINOS_TRIAGE_MODEL | gpt-6-luna | Pass 1, context brief, web-search lanes |
+| CARCINOS_DEEP_REVIEW_MODEL | gpt-6-luna | Pass 2 (all gated papers) |
+| CARCINOS_CARD_WRITER_MODEL | gpt-6.1-sol | Rewrites A/B/C card text only; `off` disables |
+| CARCINOS_SEARCH_MODEL | gpt-6-luna | FDA lane web search |

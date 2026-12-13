@@ -256,6 +256,8 @@ class SupabaseClient:
             }],
             "deterministic_relevance_score": candidate.deterministic_relevance_score,
             "pass1": pass1.parsed,
+            # Card writer audit: model, source used, fields changed, Pass 2 draft
+            "card_writer": pass2.parsed.get("_card_writer"),
         }
 
         # Flatten radiation_oncology_relevance so SQL can filter on it directly

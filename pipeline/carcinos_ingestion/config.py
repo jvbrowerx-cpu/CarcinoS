@@ -8,10 +8,12 @@ import os
 from dataclasses import dataclass
 
 # ── Approved OpenAI models ────────────────────────────────────────────────────
-# ONLY these models may be used. Any other value (e.g. gpt-5, gpt-4.5, o1)
-# will raise a ValueError at startup — preventing accidental cost explosions.
-APPROVED_TRIAGE_MODELS = {"gpt-4o-mini"}
-APPROVED_DEEP_REVIEW_MODELS = {"gpt-4o"}
+# Defaults and the approved list live in models.py (GPT-4o / GPT-4o-mini shut
+# down Jan 14, 2027; replaced by gpt-6-luna). Any model not on the list raises
+# a ValueError at startup — preventing accidental cost explosions.
+from . import models as _models
+APPROVED_TRIAGE_MODELS = set(_models.APPROVED)
+APPROVED_DEEP_REVIEW_MODELS = set(_models.APPROVED)
 
 
 @dataclass(frozen=True)
@@ -63,10 +65,14 @@ class Config:
     include_news_lane: bool
     news_enrich_abstracts: bool
 
+    # Card writer: a stronger model rewrites the reader-facing text of A/B/C
+    # cards only (after the tier is set). "off" skips the step.
+    card_writer_model: str = _models.CARD_WRITER_DEFAULT
+
     @staticmethod
     def from_env() -> "Config":
-        triage_model = os.getenv("CARCINOS_TRIAGE_MODEL", "gpt-4o-mini")
-        deep_review_model = os.getenv("CARCINOS_DEEP_REVIEW_MODEL", "gpt-4o")
+        triage_model = (os.getenv("CARCINOS_TRIAGE_MODEL") or "").strip() or _models.TRIAGE_DEFAULT
+        deep_review_model = (os.getenv("CARCINOS_DEEP_REVIEW_MODEL") or "").strip() or _models.DEEP_REVIEW_DEFAULT
 
         if triage_model not in APPROVED_TRIAGE_MODELS:
             raise ValueError(
@@ -95,4 +101,5 @@ class Config:
             qs_none_promote_threshold=int(os.getenv("CARCINOS_QS_NONE_PROMOTE_THRESHOLD", "65")),
             include_news_lane=os.getenv("CARCINOS_INCLUDE_NEWS_LANE", "true").lower() not in ("false", "0", "no"),
             news_enrich_abstracts=os.getenv("CARCINOS_NEWS_ENRICH_ABSTRACTS", "true").lower() not in ("false", "0", "no"),
+            card_writer_model=_models.card_writer_model(),
         )

@@ -109,6 +109,7 @@ class RunStats:
     alerts_created: int = 0
     alerts_by_tier: dict[str, int] = field(default_factory=lambda: {"A": 0, "B": 0, "C": 0, "NOISE": 0})
     pass2_cost_usd: float = 0.0
+    card_writer_cost_usd: float = 0.0     # Step 6b — A/B/C card text rewrite
     context_brief_cost_usd: float = 0.0
     context_brief_trials: list[str] = field(default_factory=list)  # LLM-generated additions
     web_search_cost_usd: float = 0.0
@@ -882,12 +883,26 @@ def run_site(
                 stats.errors.append(f"pass2 pmid={cand.pmid}: {e}")
                 log.exception("[%s] pass2 failure pmid=%s", site.code, cand.pmid)
 
+    # ---- STEP 6b  card writer (A/B/C only; tier already final) -----------
+    # Blanks filler ("Not applicable") on every card and, unless
+    # CARCINOS_CARD_WRITER_MODEL=off, rewrites the card text with a stronger
+    # model checked against the source. Never changes the tier; never raises.
+    try:
+        from .triage.card_writer import improve_alerts
+        stats.card_writer_cost_usd = improve_alerts(
+            openai_client, alerts, getattr(config, "card_writer_model", "off"),
+            ncbi_api_key=config.ncbi_api_key, email=config.ncbi_email,
+        )
+    except Exception as e:
+        stats.errors.append(f"card_writer: {e}")
+        log.exception("[%s] card writer step failed (drafts kept)", site.code)
+
     stats.alerts_created = len(alerts)
     total_cost = (stats.context_brief_cost_usd + stats.web_search_cost_usd
-                  + stats.pass2_cost_usd)
+                  + stats.pass2_cost_usd + stats.card_writer_cost_usd)
     log.info(
         "[%s] alerts: A=%d B=%d C=%d NOISE=%d "
-        "(cost: brief=$%.4f ws=$%.4f pass2=$%.4f total=$%.4f)",
+        "(cost: brief=$%.4f ws=$%.4f pass2=$%.4f cards=$%.4f total=$%.4f)",
         site.code,
         stats.alerts_by_tier.get("A", 0),
         stats.alerts_by_tier.get("B", 0),
@@ -896,6 +911,7 @@ def run_site(
         stats.context_brief_cost_usd,
         stats.web_search_cost_usd,
         stats.pass2_cost_usd,
+        stats.card_writer_cost_usd,
         total_cost,
     )
 

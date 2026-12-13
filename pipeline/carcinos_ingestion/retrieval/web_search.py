@@ -27,7 +27,7 @@ PubMed + web-search versions of the same paper from both reaching Pass 2.
 
 Cost
 ----
-One gpt-4o call with web_search_preview per site per run.
+One web-search call (search model, default gpt-6-luna) per site per run.
   Web search requests: 5-15 per call (OpenAI pricing: $25/1k requests as of 2024).
   ~10 sites × 10 searches ≈ 100 requests ≈ $2.50/run.
   Token cost: ~2k in + ~500 out × 10 = ~$0.075.
@@ -359,8 +359,9 @@ def _estimate_web_search_cost(usage: dict) -> float:
       web_search_preview: $25.00 / 1000 requests (billed per search call, not per token)
     We don't know the exact number of search calls, so we estimate 10 per site call.
     """
-    in_per_million = 2.50
-    out_per_million = 10.00
+    # Token prices now come from models.py (search model, default gpt-6-luna).
+    from ..models import PRICES, search_model
+    in_per_million, out_per_million = PRICES.get(search_model(), (2.50, 10.00))
     search_cost_per_call = 0.025   # $25 / 1000 = $0.025 per search request; estimate 1 req
 
     pt = usage.get("prompt_tokens", 0)
@@ -384,7 +385,7 @@ def run_web_search_lane(
     site: DiseaseSiteConfig,
     watched_trials: list[str],
     today: Optional[date] = None,
-    model: str = "gpt-4o-mini",
+    model: str = "gpt-6-luna",
 ) -> tuple[list[PubMedRecord], float]:
     """
     Run Lane 5 web search for a disease site.
@@ -433,14 +434,22 @@ def run_web_search_lane(
         # rejects JSON mode when a web search tool is present (400 error:
         # "Web Search cannot be used with JSON mode"). Rely on _extract_json
         # below to parse JSON from the free-form text response.
-        response = client.responses.create(
-            model=model,
-            tools=[{"type": "web_search_preview"}],
-            input=[
-                {"role": "system", "content": _WEB_SEARCH_SYSTEM},
-                {"role": "user", "content": user_msg},
-            ],
-        )
+        response = None
+        for _tool in ("web_search", "web_search_preview"):   # newer models: web_search
+            try:
+                response = client.responses.create(
+                    model=model,
+                    tools=[{"type": _tool}],
+                    input=[
+                        {"role": "system", "content": _WEB_SEARCH_SYSTEM},
+                        {"role": "user", "content": user_msg},
+                    ],
+                )
+                break
+            except Exception as _e:
+                _last = _e
+        if response is None:
+            raise _last
 
     except Exception as exc:
         log.warning("[%s] web_search: Responses API call failed: %s", site.code, exc)

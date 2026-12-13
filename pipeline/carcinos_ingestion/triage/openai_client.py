@@ -29,8 +29,8 @@ class OpenAIClient:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        triage_model: str = "gpt-4o-mini",
-        deep_review_model: str = "gpt-4o-mini",
+        triage_model: str = "gpt-6-luna",
+        deep_review_model: str = "gpt-6-luna",
     ):
         try:
             from openai import OpenAI    # type: ignore
@@ -108,48 +108,17 @@ class OpenAIClient:
         )
 
     # ------------------------------------------------------------------
-    # Web search (Responses API with web_search_preview tool)
+    # Web search (Responses API with the web search tool)
     # ------------------------------------------------------------------
 
-    def web_search(
-        self,
-        prompt: str,
-        model: str = "gpt-4o-mini-search-preview",
-    ) -> str:
+    def web_search(self, prompt: str, model: str | None = None) -> str:
         """
         Run a web-search-enabled LLM call using the Responses API.
-
         Returns the raw output text, or "" on any failure.
-        The model must support the web_search_preview tool
-        (gpt-4o-mini-search-preview or gpt-4o-search-preview).
-        Standard gpt-4o / gpt-4o-mini do NOT support this tool.
+        (The old gpt-4o-*-search-preview models were shut down on July 23, 2026.)
         """
-        import logging
-        log = logging.getLogger("carcinos.openai_client")
-        try:
-            response = self._client.responses.create(
-                model=model,
-                tools=[{"type": "web_search_preview"}],
-                input=prompt,
-            )
-            return response.output_text or ""
-        except Exception as exc:
-            err = str(exc)
-            log.error("web_search failed (model=%s): %s", model, err)
-            # If the primary model is unavailable, try the sibling variant once.
-            fallback = (
-                "gpt-4o-search-preview" if "mini" in model
-                else "gpt-4o-mini-search-preview"
-            )
-            if fallback == model:
-                return ""
-            try:
-                response = self._client.responses.create(
-                    model=fallback,
-                    tools=[{"type": "web_search_preview"}],
-                    input=prompt,
-                )
-                return response.output_text or ""
-            except Exception as exc2:
-                log.error("web_search fallback (model=%s) also failed: %s", fallback, exc2)
-                return ""
+        from .. import models as _models
+        model = model or _models.search_model()
+        return _models.web_search_text(self._client, model, prompt,
+                                       fallback_model=_models.SEARCH_DEFAULT,
+                                       label="web_search")

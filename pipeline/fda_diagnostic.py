@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--openai-key", default=os.environ.get("OPENAI_API_KEY"),
                         help="OpenAI API key (for LLM fallback test). "
                              "Defaults to OPENAI_API_KEY env var.")
-    parser.add_argument("--model", default="gpt-4o-mini-search-preview",
+    parser.add_argument("--model", default="gpt-6-luna",
                         help="LLM model to use for fallback test")
     args = parser.parse_args()
 

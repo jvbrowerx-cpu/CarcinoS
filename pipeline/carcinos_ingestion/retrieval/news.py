@@ -332,17 +332,14 @@ def _run_llm_web_search(
     try:
         from openai import OpenAI
         client = OpenAI(api_key=openai_api_key)
-        response = client.responses.create(
-            model=model,
-            tools=[{"type": "web_search_preview"}],
-            input=prompt,
-        )
-        text = response.output_text or ""
-        log.info("[Lane6] %s: LLM web search returned %d chars", context_label, len(text))
-        return text
     except Exception as exc:
-        log.warning("[Lane6] %s: LLM web search failed: %s", context_label, exc)
+        log.warning("[Lane6] %s: OpenAI client init failed: %s", context_label, exc)
         return ""
+    from ..models import web_search_text, SEARCH_DEFAULT
+    text = web_search_text(client, model, prompt, fallback_model=SEARCH_DEFAULT,
+                           label=f"[Lane6] {context_label}")
+    log.info("[Lane6] %s: LLM web search returned %d chars", context_label, len(text))
+    return text
 
 
 # ── SOCIETY NEWS — LLM SEARCH ────────────────────────────────────────────────
@@ -641,7 +638,7 @@ def run_news_lane(
     reference_date: Optional[date] = None,
     enrich_abstracts: bool = True,
     openai_api_key: Optional[str] = None,
-    llm_model: str = "gpt-4o-mini",
+    llm_model: str = "gpt-6-luna",
 ) -> tuple[list[PubMedRecord], list[str]]:
     """
     Run the full Lane 6 hybrid monitoring layer.
@@ -652,7 +649,7 @@ def run_news_lane(
         enrich_abstracts: Fetch article pages to enrich thin RSS abstracts.
         openai_api_key:   OpenAI API key for LLM web search. If None, LLM
                           search steps are skipped with a warning.
-        llm_model:        Model to use for LLM web search (default gpt-4o-mini).
+        llm_model:        Model to use for LLM web search (default gpt-6-luna).
 
     Returns:
         primary_records:   PubMedRecord objects from RSS + LLM society search.

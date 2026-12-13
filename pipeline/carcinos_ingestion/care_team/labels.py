@@ -20,7 +20,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from .fields import LABEL_SECTIONS, SECTION_TITLES
+from .fields import LABEL_SECTIONS, SECTION_TITLES, COUNSELING_OPENFDA_FIELDS
 from .text import clean_source_text
 
 log = logging.getLogger("carcinos.care_team.labels")
@@ -69,6 +69,8 @@ class DrugLabel:
             head += (" — NOTE: label for another formulation of the same drug; the exact product's "
                      "label was not found. Drug-level warnings and interactions may still apply.")
         parts = [head]
+        if not (self.sections.get("boxed_warning") or "").strip():
+            parts.append("NOTE: this label has NO boxed warning. None of this drug's warnings is a boxed warning.")
         present = [sec for sec in LABEL_SECTIONS if sec in self.sections]
         per = max(4000, max_chars // len(present)) if (max_chars and present) else 0
         for sec in present:
@@ -123,6 +125,8 @@ def _label_from_record(rec: dict, requested: str) -> Optional[DrugLabel]:
     sections: dict[str, str] = {}
     for sec in LABEL_SECTIONS:
         val = rec.get(sec)
+        if sec == "patient_counseling":
+            val = next((rec.get(k) for k in COUNSELING_OPENFDA_FIELDS if rec.get(k)), None)
         if val:
             body = clean_source_text(" ".join(val))[:SECTION_CHAR_LIMIT]
             if body:

@@ -10,7 +10,27 @@ belong to, and nothing can come from general knowledge.
 from __future__ import annotations
 
 # Order here is the display order.
+# Dec 13, 2026: the generate mode (default) uses four dynamic categories —
+# administration, toxicity, precautions, counseling (see write_free.py). The
+# older, narrower row types stay below so cards made before then still display
+# and the stricter verbatim mode keeps working.
 FIELDS: dict[str, dict] = {
+    "administration": {
+        "label": "Treatment & administration",
+        "sources": ["paper", "registry", "web", "clinical_studies", "dosage_and_administration"],
+        "help": "Schedule, route, administration requirements, sequencing and logistics; "
+                "drug doses only as written in the FDA label.",
+    },
+    "precautions": {
+        "label": "Monitoring & precautions",
+        "sources": ["boxed_warning", "warnings_and_cautions", "dosage_and_administration", "drug_interactions"],
+        "help": "Required lab monitoring, FDA warnings, prophylaxis and relevant drug interactions.",
+    },
+    "counseling": {
+        "label": "Patient counseling",
+        "sources": ["patient_counseling"],
+        "help": "What the FDA label's Patient Counseling section says patients should be told.",
+    },
     "schedule": {
         "label": "Schedule in the trial",
         "sources": ["paper", "registry", "web", "clinical_studies"],
@@ -42,7 +62,7 @@ FIELDS: dict[str, dict] = {
         "help": "Drugs, drug classes or foods the FDA label lists as interacting.",
     },
     "toxicity": {
-        "label": "Toxicity in the trial",
+        "label": "Key toxicities",
         "sources": ["paper", "registry", "web", "adverse_reactions"],
         "help": "The adverse events that matter most for care: the most common ones with "
                 "their rates, plus any serious ones. When the trial compares arms, give "
@@ -69,7 +89,12 @@ MAX_QUOTES_PER_ROW = 3
 # clinical_studies and adverse_reactions let FDA-approval cards (which have no paper
 # text) show the pivotal trial's schedule and toxicity straight from the label.
 LABEL_SECTIONS = ["boxed_warning", "dosage_and_administration", "warnings_and_cautions",
-                  "drug_interactions", "clinical_studies", "adverse_reactions"]
+                  "drug_interactions", "clinical_studies", "adverse_reactions", "patient_counseling"]
+
+# openFDA fields that hold label section 17 (Patient Counseling Information) or,
+# failing that, the FDA-approved patient labeling; first non-empty one is used.
+COUNSELING_OPENFDA_FIELDS = ["information_for_patients", "patient_medication_information",
+                             "spl_patient_package_insert", "spl_medguide"]
 
 SECTION_TITLES = {
     "boxed_warning": "Boxed Warning",
@@ -78,6 +103,7 @@ SECTION_TITLES = {
     "drug_interactions": "Drug Interactions",
     "clinical_studies": "Clinical Studies",
     "adverse_reactions": "Adverse Reactions",
+    "patient_counseling": "Patient Counseling Information",
     "paper": "Trial publication",
     "registry": "ClinicalTrials.gov",
     "web": "Trial source page",

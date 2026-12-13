@@ -10,6 +10,14 @@ What code still enforces (a row failing these is removed):
   * report-don't-instruct wording and no drug doses (style.py);
   * length.
 
+What code corrects on its own (boxed warnings):
+  * The model may not write "boxed" or "black box" itself. For each condition it
+    believes is on a boxed warning it must copy the exact words from that label's
+    Boxed Warning section. Code checks those words against the downloaded label;
+    only confirmed conditions are labeled "Boxed warning:" in the row. Unconfirmed
+    ones stay in the row as ordinary label warnings, and the editor sees a note.
+  * Any other row that mentions a boxed / black box warning is removed.
+
 What code flags for the editor but does not remove ("check" warnings in the
 admin portal):
   * any number in the row that is not found in the label, registry or paper
@@ -30,33 +38,47 @@ from .fields import FIELDS, SECTION_TITLES, is_label_field
 from .labels import DrugLabel
 from .sources import domain_allowed
 from .style import style_issues
-from .text import normalize, numbers_in
+from .text import normalize, numbers_in, quote_in
 
 log = logging.getLogger("carcinos.care_team.write_free")
 
-GEN_MAX_ROWS = 6
-GEN_MAX_CHARS = 200
+GEN_MAX_ROWS = 4
+GEN_MAX_CHARS = 320          # hard limit; aim is ~150-260 (see prompt)
 
-# Display order for nurses/APPs: what the visit looks like, then side effects,
-# then the label warnings and monitoring, then the rest.
-GEN_ORDER = ["schedule", "toxicity", "warnings", "monitoring", "sequencing", "interactions", "patient_reported"]
+# Four dynamic categories (Dec 13, 2026). None is mandatory: a row appears only
+# when the sources give something meaningful for it.
+GEN_ORDER = ["administration", "toxicity", "precautions", "counseling"]
+
+# Older row types from cards made before Dec 13, 2026 (still displayed; the
+# model is no longer asked for them).
+LEGACY_ORDER = ["schedule", "sequencing", "warnings", "monitoring", "interactions", "patient_reported"]
+
+COUNSEL_PREFIX = "FDA label advises patients to: "
 
 FIELD_GUIDE = {
-    "schedule": "Schedule: route, how often, loading phase, cycle length, duration, partners; "
-                "RT fractionation. No drug doses. e.g. \"Subcutaneous injection weekly for 3 doses (cycle 1), then every 3 weeks until progression or intolerance\"",
-    "toxicity": "Side effects in the trial: most common with rates; serious ones named; grade ≥3 rate when "
-                "notable; both arms when compared. e.g. \"Rash 81% (grade 3: 11%); fatigue, nail changes, "
-                "mouth sores, swelling each ≥20%; injection reactions 16%; ILD, including 1 fatal case\"",
-    "warnings": "Label warnings, boxed first, as short condition names joined by ' · '. e.g. "
-                "\"Injection/allergic reactions · ILD/pneumonitis · severe skin reactions · eye toxicity · harm to a pregnancy\"",
-    "monitoring": "Label monitoring: what is assessed and when. e.g. \"Observation during each injection and 2–4 hours "
-                  "after the first; new or worsening breathing or eye symptoms; pregnancy status before starting\"",
-    "sequencing": "Sequencing: timing relative to surgery, radiation or other therapy.",
-    "interactions": "Label interactions: drugs, classes or foods, joined by ' · '.",
-    "patient_reported": "Patient-reported outcomes: quality-of-life or symptom results as reported.",
+    "administration": "Treatment & administration: route, schedule, cycle length, duration, partners, any loading or "
+                      "step-up phase, premedication or infusion requirements, sequencing with surgery or radiation, "
+                      "RT dose and fractionation. Drug doses ONLY if copied exactly from the FDA label's "
+                      "dosage_and_administration section (the approved dose); never doses from the trial. e.g. "
+                      "\"Subcutaneous injection weekly for 3 doses, then every 3 weeks until progression; first "
+                      "dose given with observation for 2–4 hours; started within 12 weeks after surgery\"",
+    "toxicity": "Key toxicities: clinically relevant side effects with rates and grade ≥3 rates when reported, "
+                "serious ones named, when they typically started if reported; both arms when compared. e.g. "
+                "\"Rash 81% (grade 3: 11%), usually in the first month; fatigue, nail changes and mouth sores each "
+                "≥20%; interstitial lung disease (ILD) in 3%, including 1 death\"",
+    "precautions": "Monitoring & precautions (FDA label only): required lab tests and when; label warnings; "
+                   "required prophylaxis; important drug interactions. Do NOT write 'boxed' or 'black box' — list "
+                   "boxed-warning conditions in \"boxed\" instead (code adds 'Boxed warning:' after checking). e.g. "
+                   "\"Blood counts before each cycle; liver tests monthly for the first 3 months; ILD/pneumonitis, "
+                   "eye toxicity and harm to a pregnancy; strong CYP3A inhibitors raise drug levels\"",
+    "counseling": "Patient counseling (FDA label's Patient Counseling section ONLY): what the label says patients "
+                  "should be told — symptoms to report, pregnancy/contraception, key safety points. Write the items "
+                  "as the label states them, starting each with a verb; code adds the prefix "
+                  "\"FDA label advises patients to:\". e.g. \"report new or worsening cough, shortness of breath or "
+                  "fever; use effective contraception during treatment and for 7 months after the last dose\"",
 }
 
-GEN_PROMPT = """You write the "Care team" section of a CarcinoS card: a short,
+GEN_PROMPT = """You write the "Care Team Takeaway" section of a CarcinoS card: a short,
 factual reference for oncology nurses and advanced practice providers about
 ONE study. Physicians already see a "So what" line; do not repeat it.
 
@@ -73,30 +95,51 @@ Study / regimen: {regimen}
 So what (do not repeat): {so_what}
 Trial IDs: {ncts}
 
-ROW TYPES (fill every one the sources support, up to {max_rows}, in this order):
+CATEGORIES (at most {max_rows} rows, one per category, in this order). They are
+optional: include a category ONLY when the sources give something meaningful
+for a nurse or APP. Never pad a row or force a category; skipping is expected.
 {guide}
 
 The examples show STYLE only; never copy their content or numbers — use only what the sources for THIS study say.
-Priorities: serious or common toxicities with rates; label warnings (boxed
-first); monitoring; schedule including any loading phase; then the rest.
-Radiation, surgery and de-escalation trials have no label rows.
+Priorities: serious or common toxicities with rates; label warnings and required
+monitoring; administration details that change the visit; counseling points.
+
+BOXED WARNINGS (strict): a condition is "boxed" ONLY if it is named in the
+[SECTION: boxed_warning] of the FDA label text supplied below. A serious side
+effect listed under Warnings and Precautions or Adverse Reactions is NOT a boxed
+warning. If a label shows no boxed_warning section, that drug has no boxed
+warning. Never use the words "boxed" or "black box" in any row text; report
+boxed conditions only in the "boxed" list of the precautions row.
+Radiation, surgery and de-escalation trials have no label-based rows
+(precautions, counseling) and no drug doses.
 
 WORDING RULES (strict; a row that breaks them is removed):
-  • Quick-reference style a nurse or APP can scan in a few seconds: about
-    110-140 characters per row (hard limit {max_chars}). Fragments, not full
-    sentences; ' · ' or ';' between items; no final period.
-  • Spell out schedules and routes in plain words ("subcutaneous", "IV",
-    "every 3 weeks", "weekly for 3 doses"); no order-set shorthand (no q3w,
-    SC, PO, BID, "monotherapy"). Keep standard oncology terms and symbols:
-    ILD, CRS, grade 3, ≥, %.
+  • Written for an oncology nurse or APP who has NOT read the paper: complete,
+    clear phrases they can use at the chair without looking anything up.
+    About 150-260 characters per row (hard limit {max_chars}). Short phrases
+    or one to two short sentences; ' · ' or ';' between items; no final period.
+    Give enough detail to be useful: for toxicity, name each side effect with
+    its rate and the grade ≥3 rate when reported, and when it typically started
+    if the source says; for monitoring, what is checked AND when.
+  • Spell out schedules and routes in plain words ("subcutaneous injection",
+    "IV infusion", "every 3 weeks", "weekly for 3 doses"); no order-set
+    shorthand (no q3w, SC, PO, BID, "monotherapy", "AEs", "TRAEs", "irAEs",
+    "G3+"). Write terms out at first use with the abbreviation after
+    ("interstitial lung disease (ILD)", "cytokine release syndrome (CRS)",
+    "immune-related side effects"). Symbols ≥ and % are fine.
   • Keep only what changes care: no sample sizes (n=), no cohort names, no
     grade 4 or rare-percentage detail, no trial name, no "per the label".
   • Plain clinic terms when equally precise ("injection reactions", "severe
     skin reactions", "eye toxicity", "mouth sores", "harm to a pregnancy").
-  • Never instruct: no imperatives (monitor, check, give, hold, avoid, consider,
-    watch...), no "should", "must", "need to", "you", "patients should".
-  • No drug doses or dose changes (no mg, mg/kg, mg/m2, units, dose reductions,
-    premedication). Schedule words and radiation Gy/fractions are fine.
+  • Never instruct (except the counseling row, which reports the label): no
+    imperatives (monitor, check, give, hold, avoid, consider, watch...), no
+    "should", "must", "need to", "you", "patients should". Describe instead:
+    "blood counts before each cycle", not "check blood counts".
+  • Drug doses ONLY in the administration row and ONLY copied exactly from the
+    FDA label's dosage_and_administration text (e.g. "5.4 mg/kg IV every 3
+    weeks"). Never trial doses, dose reductions or dose-modification tables.
+    Code checks every dose against the label; a row with an unmatched dose is
+    removed. Radiation Gy/fractions are fine.
   • Each row names its source(s): for FDA label rows use "FDA label" with the
     DailyMed link if known; for trial rows give the page you used (journal,
     PubMed, ClinicalTrials.gov, meeting abstract).
@@ -107,8 +150,11 @@ practical exists, return no rows.
 
 Reply with ONLY this JSON, nothing else:
 {{"rows": [{{"field": "<row type>", "text": "...", "label_drug": "<generic name or null>",
-  "sources": [{{"name": "e.g. JCO 2026 publication / FDA label / NCT06385080", "url": "https://... or null"}}]}}],
+  "sources": [{{"name": "e.g. JCO 2026 publication / FDA label / NCT06385080", "url": "https://... or null"}}],
+  "boxed": [{{"condition": "<name exactly as written in text>", "drug": "<generic name>",
+             "quote": "<at least 4 words copied exactly from that label's boxed_warning section>"}}]}}],
   "omit_reason": null}}
+("boxed" is only for the precautions row; use [] when no condition is on a boxed warning.)
 """
 
 
@@ -174,11 +220,22 @@ def validate_free(parsed: dict, known_text: str, labels: list[DrugLabel]) -> dic
         seen.add(field)
         if not text:
             issues.append("empty text")
+        if field in FIELDS and field not in GEN_ORDER:
+            issues.append(f"row type {field!r} is not one of the four categories")
         if len(text) > GEN_MAX_CHARS:
             issues.append(f"longer than {GEN_MAX_CHARS} characters")
-        elif len(text) > 160:
+        elif len(text) > 280:
             warnings.append(f"long for a quick scan ({len(text)} characters)")
-        issues.extend(style_issues(text))
+        style = style_issues(text)
+        if field == "counseling":
+            # Reports what the label tells patients; verbs like "report"/"avoid" are expected.
+            style = [x for x in style if x.startswith("dosing")]
+        elif field == "administration":
+            dose_ok, dose_note = _doses_from_label(text, labels)
+            style = [x for x in style if not (x.startswith("dosing") and dose_ok)]
+            if dose_note:
+                (warnings if dose_ok else issues).append(dose_note)
+        issues.extend(style)
 
         srcs = [s for s in (row.get("sources") or []) if isinstance(s, dict) and (s.get("name") or s.get("url"))]
         if not srcs:
@@ -203,6 +260,26 @@ def validate_free(parsed: dict, known_text: str, labels: list[DrugLabel]) -> dic
             elif url:
                 warnings.append(f"source not on the primary-source list (hidden from readers): {url[:120]}")
 
+        if field == "precautions":
+            text, box_notes = apply_boxed(text, row.get("boxed"), labels, lab)
+            warnings.extend(box_notes)
+        elif _BOX_WORDS.search(text):
+            issues.append("mentions a boxed / black box warning outside the Monitoring & precautions row")
+        if field == "counseling":
+            src = [l for l in labels if (l.sections.get("patient_counseling") or "").strip()]
+            if not src:
+                issues.append("no FDA label Patient Counseling section was downloaded")
+            else:
+                counsel_nums = numbers_in(" ".join(l.sections["patient_counseling"] for l in src))
+                bad = sorted(n for n in numbers_in(text) if n not in counsel_nums)
+                if bad:
+                    issues.append("numbers not in the label's Patient Counseling section: " + ", ".join(bad))
+                if lab is None:
+                    lab = src[0]
+                    meta.update(label_drug=lab.drug, brand=lab.display_brand, url=lab.url, sections=["FDA label"])
+            body = re.sub(r"^\s*(?:fda label[^:]*:|per (?:the )?fda label,?)\s*", "", text, flags=re.I)
+            text = COUNSEL_PREFIX + body[:1].lower() + body[1:]
+
         missing = sorted(n for n in numbers_in(text) if n not in known_numbers)
         if missing:
             warnings.append("not found in downloaded sources, check: " + ", ".join(missing))
@@ -222,12 +299,87 @@ def validate_free(parsed: dict, known_text: str, labels: list[DrugLabel]) -> dic
             "rows": rows_out, "display_rows": display}
 
 
+_BOX_WORDS = re.compile(r"\b(?:black[- ]?box(?:ed)?|boxed)\b(?:\s+warnings?)?\s*:?\s*", re.I)
+_SEP = re.compile(r"\s*(?:·|;|\|)\s*")
+
+
+def _label_for(drug: str, labels: list[DrugLabel], fallback: DrugLabel | None):
+    d = normalize(drug or "")
+    if d:
+        for l in labels:
+            ld = normalize(l.drug)
+            if ld == d or ld.split(" and ")[0] == d.split(" and ")[0] or normalize(l.label_generic or "") == d:
+                return l
+    if fallback is not None:
+        return fallback
+    return labels[0] if len(labels) == 1 else None
+
+
+def apply_boxed(text: str, boxed, labels: list[DrugLabel], row_label: DrugLabel | None = None) -> tuple[str, list[str]]:
+    """Put "Boxed warning: ..." at the start of the precautions row only for
+    conditions confirmed word for word in a downloaded label's Boxed Warning
+    section. Any boxed wording the model wrote itself is removed. Returns
+    (new_text, editor_notes). Never raises."""
+    notes: list[str] = []
+    t = text or ""
+    if _BOX_WORDS.search(t):
+        notes.append("model wrote 'boxed' itself; removed and re-checked against the label")
+        t = _BOX_WORDS.sub("", t)
+        t = re.sub(r"\(\s*\)", "", t)
+        t = re.sub(r"\s{2,}", " ", t).strip(" .;:·")
+
+    confirmed: list[str] = []
+    for b in (boxed if isinstance(boxed, list) else []):
+        if not isinstance(b, dict):
+            continue
+        cond = (b.get("condition") or "").strip(" .")
+        if not cond:
+            continue
+        lab = _label_for(b.get("drug") or "", labels, row_label)
+        box_text = (lab.sections.get("boxed_warning") or "") if lab else ""
+        if box_text and quote_in(b.get("quote") or "", box_text, min_len=15):
+            if normalize(cond) not in [normalize(c) for c in confirmed]:
+                confirmed.append(cond)
+        else:
+            why = "no FDA label downloaded" if not lab else (
+                "this label has no boxed warning" if not box_text else "quoted words not found in the label's boxed warning")
+            notes.append(f"'{cond}' not confirmed as a boxed warning ({why}); not labeled boxed")
+
+    if not confirmed:
+        return t, notes
+    # Avoid repeating a boxed condition right after the prefix.
+    rest = t
+    for c in confirmed:
+        rest = re.sub(r"(^|[;·,]\s*)" + re.escape(c) + r"\s*(?=[;·,]|$)", r"\1", rest, flags=re.I)
+    rest = re.sub(r"\s*([;·,]\s*)+", lambda m: m.group(0).strip()[0] + " ", rest).strip(" ;·,")
+    out = "Boxed warning: " + " · ".join(confirmed)
+    return (out + "; " + rest) if rest else out, notes
+
+
+_DOSE_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:mg|mcg|µg|g|mL|ml|units?|IU)(?:\s*/\s*(?:m2|m²|kg))?\b|\bAUC\s*\d+", re.I)
+
+
+def _doses_from_label(text: str, labels: list[DrugLabel]) -> tuple[bool, str]:
+    """(ok, note). ok=True when the row has no doses, or every dose in it is
+    found in a downloaded label's Dosage and Administration section."""
+    doses = [m.group(0) for m in _DOSE_RE.finditer(text or "")]
+    if not doses:
+        return True, ""
+    da = normalize(" ".join(l.sections.get("dosage_and_administration", "") for l in labels)).replace(" ", "")
+    if not da:
+        return False, "drug dose in the row, but no FDA label dosing section was downloaded"
+    missing = [d for d in doses if normalize(d).replace(" ", "") not in da]
+    if missing:
+        return False, "dose not found in the FDA label's Dosage and Administration: " + ", ".join(missing)
+    return True, "dose(s) checked against the FDA label: " + ", ".join(doses)
+
+
 def _display(r: dict) -> dict:
     return {
         "field": r["field"],
         "label": FIELDS[r["field"]]["label"],
         "text": r["text"],
-        "source": "label" if r.get("label_drug") else "trial",
+        "source": "label" if (r.get("label_drug") and r["field"] != "administration") or r["field"] in ("precautions", "counseling") else "trial",
         "drug": r.get("label_drug"),
         "brand": r.get("brand") or "",
         "url": r.get("url"),

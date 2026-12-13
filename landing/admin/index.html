@@ -1707,14 +1707,23 @@ function renderSection(label, tierClass, items, tierValue) {
 const CARE_TEAM_PUBLIC = false;
 const CT_CATCHUP_URL = 'https://github.com/jvbrowerx-cpu/CarcinoS/actions/workflows/care-team-catch-up.yml';
 const CT_FIELDS = [
-  { key: 'schedule',       label: 'Schedule in the trial',   source: 'trial', hint: 'From the paper. RT fractionation OK; no drug doses.' },
-  { key: 'sequencing',     label: 'Sequencing in the trial', source: 'trial', hint: 'Timing relative to surgery, RT or systemic therapy.' },
-  { key: 'monitoring',     label: 'Label monitoring',        source: 'label', hint: 'Tests and timing the FDA label specifies.' },
-  { key: 'warnings',       label: 'Label warnings',          source: 'label', hint: 'Conditions the label warns about — not symptoms to watch for.' },
-  { key: 'interactions',   label: 'Label interactions',      source: 'label', hint: 'Drugs, classes or foods the label lists.' },
-  { key: 'toxicity',       label: 'Toxicity in the trial',   source: 'trial', hint: 'As reported in the paper; give both arms when compared.' },
-  { key: 'patient_reported', label: 'Patient-reported outcomes', source: 'trial', hint: 'QoL or symptom outcomes the trial measured.' },
+  { key: 'administration', label: 'Treatment & administration', source: 'trial', hint: 'Schedule, route, sequencing, logistics. Drug doses only as written in the FDA label.', legacy: ['schedule', 'sequencing'] },
+  { key: 'toxicity',       label: 'Key toxicities',             source: 'trial', hint: 'Side effects with rates and grade ≥3 rates; both arms when compared.', legacy: ['patient_reported'] },
+  { key: 'precautions',    label: 'Monitoring & precautions',   source: 'label', hint: 'From the FDA label: lab monitoring, warnings (boxed first), prophylaxis, interactions.', legacy: ['monitoring', 'warnings', 'interactions'] },
+  { key: 'counseling',     label: 'Patient counseling',         source: 'label', hint: 'From the FDA label\'s Patient Counseling section only, e.g. "FDA label advises patients to: report…"', legacy: [] },
 ];
+// Row types used before Dec 13, 2026 (older cards); shown under their new category when editing.
+const CT_LEGACY_LABELS = { schedule: 'Schedule in the trial', sequencing: 'Sequencing in the trial', monitoring: 'Label monitoring',
+  warnings: 'Label warnings', interactions: 'Label interactions', patient_reported: 'Patient-reported outcomes' };
+function ctFieldLabel(k) { return (CT_FIELDS.find(f => f.key === k) || {}).label || CT_LEGACY_LABELS[k] || k; }
+// Text for a category's edit box: its own row, or older rows that now belong to it.
+function ctBoxText(c, f) {
+  const rows = c.care_team_rows || [];
+  const own = rows.find(r => r.field === f.key);
+  if (own) return own.text || '';
+  const old = rows.filter(r => (f.legacy || []).includes(r.field) || (f.key === 'toxicity' && r.field === 'toxicity'));
+  return old.map(r => r.text).filter(Boolean).join('; ');
+}
 function ctSecLabel(sec) {
   return ({ paper: 'Paper', boxed_warning: 'Label · Boxed Warning', dosage_and_administration: 'Label · Dosage & Administration',
             warnings_and_cautions: 'Label · Warnings & Precautions', drug_interactions: 'Label · Drug Interactions',
@@ -1738,12 +1747,12 @@ function renderCareTeam(c) {
     // New Practice-Impacting cards (e.g. FDA approvals added by hand) get rows when the editor
     // runs the "Care Team catch-up" job (Generate now link).
     return (c.tier === 'A' && ['EXTRACTED', 'EDITOR_REVIEW', 'APPROVED'].includes(c.status))
-      ? `<div class="ct-box none"><strong>Care team:</strong> not generated yet. <a href="${CT_CATCHUP_URL}" target="_blank" rel="noopener">Generate now ↗</a> <span class="ct-hint">(opens GitHub → click “Run workflow”; rows appear here in about a minute — refresh)</span></div>`
+      ? `<div class="ct-box none"><strong>Care Team Takeaway:</strong> not generated yet. <a href="${CT_CATCHUP_URL}" target="_blank" rel="noopener">Generate now ↗</a> <span class="ct-hint">(opens GitHub → click “Run workflow”; rows appear here in about a minute — refresh)</span></div>`
       : '';
   }
   const proposed = (ct && Array.isArray(ct.rows)) ? ct.rows : [];
   const evidence = proposed.length ? `<details><summary>Sources and checks (${proposed.length} proposed row${proposed.length === 1 ? '' : 's'})</summary><ul class="ct-claims">${proposed.map(r => {
-      const head = `<strong>${escHtml((CT_FIELDS.find(f => f.key === r.field) || {}).label || r.field)}</strong> ${r.passed ? '<span class="ct-ok">✓ passed</span>' : '<span class="ct-bad">✗ removed</span>'} — ${escHtml(r.text || '')}`;
+      const head = `<strong>${escHtml(ctFieldLabel(r.field))}</strong> ${r.passed ? '<span class="ct-ok">✓ passed</span>' : '<span class="ct-bad">✗ removed</span>'} — ${escHtml(r.text || '')}`;
       const evs = (r.evidence || []).map(ev => `<div style="margin-left:12px"><span class="${ev.verified ? 'ct-ok' : 'ct-bad'}">${ev.verified ? '✓' : '✗'}</span> <em>${escHtml(ctSecLabel(ev.source))}${r.label_drug && !['paper','registry','web'].includes(ev.source) ? ' (' + escHtml(r.label_drug) + ')' : ''}</em>${ev.url && /^https:\/\//.test(ev.url) ? ` <a href="${escHtml(ev.url)}" target="_blank" rel="noopener">↗</a>` : ''} — “${escHtml(ev.quote || '')}”</div>`).join('');
       const iss = (r.issues || []).map(x => `<div class="ct-issue" style="margin-left:12px">⚠ ${escHtml(x)}</div>`).join('');
       const srcs = (r.sources || []).map(x => `<div style="margin-left:12px">Source: ${escHtml(x.name || '')}${x.url && /^https:\/\//.test(x.url) ? ` <a href="${escHtml(x.url)}" target="_blank" rel="noopener">${escHtml(x.url.slice(0, 70))} ↗</a>` : ''}</div>`).join('');
@@ -1759,13 +1768,13 @@ function renderCareTeam(c) {
     const rows = shown.map(r => `<div class="ct-rowp"><div class="k">${escHtml(r.label)}</div><div>${escHtml(r.text)}${(!edited && warnFor[r.field]) ? `<div style="font-size:11px;color:#a86a00">◐ ${escHtml(warnFor[r.field].join('; '))}</div>` : ''}</div></div>`).join('');
     const removed = proposed.filter(r => !r.passed).length;
     const lateChip = (ct && ct.added_after_approval && !ct.editor_status) ? '<span class="ct-chip held">Added after you approved — check, then Edit → Save to confirm</span>' : '';
-    return `<div class="ct-box"><div class="ct-head"><strong>Care team</strong>${chip}${CARE_TEAM_PUBLIC ? '' : '<span class="ct-chip held">Hidden from readers until launch</span>'}${removed ? `<span class="ct-chip held">${removed} row${removed === 1 ? '' : 's'} removed by checks</span>` : ''}${lateChip}</div><div class="ct-rows-prev">${rows}</div>${ctSourcesLine(ct)}${evidence}<div class="ct-hint">After launch, readers see this collapsed under one “Care team” line, marked with a green dot. At most 4 rows are shown. To refresh these rows: <a href="${CT_CATCHUP_URL}" target="_blank" rel="noopener">Redo ↗</a> (set “Redo” to true; skipped once you've edited or approved them).</div></div>`;
+    return `<div class="ct-box"><div class="ct-head"><strong>Care Team Takeaway</strong>${chip}${CARE_TEAM_PUBLIC ? '' : '<span class="ct-chip held">Hidden from readers until launch</span>'}${removed ? `<span class="ct-chip held">${removed} row${removed === 1 ? '' : 's'} removed by checks</span>` : ''}${lateChip}</div><div class="ct-rows-prev">${rows}</div>${ctSourcesLine(ct)}${evidence}<div class="ct-hint">After launch, readers see this collapsed under one “Care Team Takeaway” line, marked with a green dot. At most 4 rows are shown. To refresh these rows: <a href="${CT_CATCHUP_URL}" target="_blank" rel="noopener">Redo ↗</a> (set “Redo” to true; skipped once you've edited or approved them).</div></div>`;
   }
   if (ct && ct.editor_status === 'removed') {
-    return `<div class="ct-box none"><strong>Care team:</strong> removed by editor.${evidence}</div>`;
+    return `<div class="ct-box none"><strong>Care Team Takeaway:</strong> removed by editor.${evidence}</div>`;
   }
   if (ct && ct.status === 'needs_review') {
-    return `<div class="ct-box held"><div class="ct-head"><strong>Care team</strong><span class="ct-chip held">⚠ No row passed the checks — nothing shown to readers</span></div>${ctSourcesLine(ct)}${evidence}<div class="ct-hint">To use a row, open Edit, copy the proposed text into its box, fix it so it says only what the source says, and save.</div></div>`;
+    return `<div class="ct-box held"><div class="ct-head"><strong>Care Team Takeaway</strong><span class="ct-chip held">⚠ No row passed the checks — nothing shown to readers</span></div>${ctSourcesLine(ct)}${evidence}<div class="ct-hint">To use a row, open Edit, copy the proposed text into its box, fix it so it says only what the source says, and save.</div></div>`;
   }
   if (ct && ct.status === 'omitted') {
     return `<div class="ct-box none"><strong>No care team section</strong> — ${escHtml(ct.reason || 'nothing practical in the sources')}${ctSourcesLine(ct)}</div>`;
@@ -1777,14 +1786,22 @@ function renderCareTeam(c) {
 }
 
 // Soft wording check for editor-written rows (mirrors the pipeline's rules).
-function careTeamWarnings(text) {
+function careTeamWarnings(text, field) {
   if (!text) return [];
   const w = [];
+  if (field === 'counseling') {
+    if (!/^FDA label advises patients to:/i.test(text)) w.push('start with "FDA label advises patients to:" (label only)');
+    if (text.length > 320) w.push('longer than 320 characters');
+    return w;
+  }
   const verbs = /^(give|get|check|monitor|teach|educate|counsel|start|stop|hold|avoid|ensure|consider|obtain|order|administer|assess|screen|watch|tell|advise|instruct|remind|use|plan|schedule|arrange|refer|discontinue|continue|reduce|increase|prescribe|premedicate|warn|track|follow|make|be|keep|report|expect|anticipate|document|notify|call|contact|encourage|recommend|provide|offer|draw|prepare|verify|confirm|review|note|look|limit|minimize|correct|replace|measure|evaluate|perform)\b/i;
   if (text.split(/[;.]\s*/).some(cl => verbs.test(cl.trim()))) w.push('reads as an instruction');
   if (/\b(should|must|need(s)? to|you|your|watch for|look out for|do not|don't)\b/i.test(text)) w.push('directive wording');
-  if (/\d\s*(mg|mcg|µg|units?|ml)\b|mg\s*\/\s*(m2|m²|kg)|\bdosing\b|dose (reduction|adjustment|modification)/i.test(text)) w.push('contains dosing');
-  if (text.length > 170) w.push('longer than 170 characters');
+  if (field === 'administration') {
+    if (/\d\s*(mg|mcg|µg|units?|ml)\b|mg\s*\/\s*(m2|m²|kg)/i.test(text)) w.push('contains a dose — must match the FDA label exactly');
+    if (/\bdosing\b|dose (reduction|adjustment|modification)/i.test(text)) w.push('dose changes not allowed');
+  } else if (/\d\s*(mg|mcg|µg|units?|ml)\b|mg\s*\/\s*(m2|m²|kg)|\bdosing\b|dose (reduction|adjustment|modification)/i.test(text)) w.push('contains dosing');
+  if (text.length > 320) w.push('longer than 320 characters');
   return w;
 }
 
@@ -1798,6 +1815,7 @@ function ctRowsFromEditor(c, id) {
     if (!text) return;
     const prev = (c.care_team_rows || []).find(r => r.field === f.key)
       || ((ct.proposed_display || []).find(r => r.field === f.key))
+      || (c.care_team_rows || []).find(r => (f.legacy || []).includes(r.field))
       || null;
     const prop = (ct.rows || []).find(r => r.field === f.key) || null;
     let meta = prev ? { source: prev.source, drug: prev.drug, brand: prev.brand, url: prev.url, sections: prev.sections || [], links: prev.links || [] } : null;
@@ -1928,17 +1946,17 @@ function renderCard(c) {
           <textarea class="edit-input" id="editliner-${c.id}" rows="2">${escHtml(oneLiner)}</textarea>
         </div>
         <div class="edit-row">
-          <div class="edit-label">Care team rows (shown to readers, collapsed; leave a box blank to hide that row)</div>
+          <div class="edit-label">Care Team Takeaway (shown to readers, collapsed; up to 4 categories — leave a box blank to hide it)</div>
           ${CT_FIELDS.map(f => {
-            const cur = (c.care_team_rows || []).find(r => r.field === f.key);
+            const curText = ctBoxText(c, f);
             const prop = (c.care_team && c.care_team.rows || []).find(r => r.field === f.key);
-            const canUse = !cur && prop && prop.text;
+            const canUse = !curText && prop && prop.text;
             return `<div class="ct-field"><label for="editct-${f.key}-${c.id}">${f.label}</label><div>
-              <input class="edit-input" id="editct-${f.key}-${c.id}" maxlength="170" value="${escHtml(cur ? cur.text : '')}" placeholder="${escHtml(f.hint)}">
+              <textarea class="edit-input" id="editct-${f.key}-${c.id}" rows="2" maxlength="320" placeholder="${escHtml(f.hint)}">${escHtml(curText)}</textarea>
               ${canUse ? `<button type="button" class="ct-usedraft" data-id="${c.id}" data-field="${f.key}" data-action="use-ct-row">Use proposed text${prop.passed ? '' : ' (failed a check — fix before saving)'}</button>` : ''}
             </div></div>`;
           }).join('')}
-          <div class="ct-hint">Say only what the paper or FDA label says. No instructions (monitor, check, avoid, watch for…), no doses.</div>
+          <div class="ct-hint">Say only what the paper or FDA label says. No instructions (monitor, check, avoid, watch for…) except the label-attributed counseling row; drug doses only exactly as written in the FDA label.</div>
         </div>
         <div class="edit-row">
           <div class="edit-label">Tier (overrides Claude's choice)</div>
@@ -2112,7 +2130,7 @@ function handleCardAction(e) {
     const cand = candidates.find(x => x.id === id);
     const careTeamRows = cand ? ctRowsFromEditor(cand, id) : [];
     const ctWarn = [];
-    careTeamRows.forEach(r => careTeamWarnings(r.text).forEach(w => ctWarn.push(`${r.label}: ${w}`)));
+    careTeamRows.forEach(r => careTeamWarnings(r.text, r.field).forEach(w => ctWarn.push(`${r.label}: ${w}`)));
     const btn = e.currentTarget;
     btn.textContent = 'Saving…'; btn.disabled = true;
     updateCandidateEdit(id, { carcinos_one_liner: oneLiner, tier, disease_site_code: diseaseSiteCode, audience, editor_notes: notes, population, regimen_description: regimenDescription, source_url: sourceUrl, key_findings: keyFindings, care_team_rows: careTeamRows })

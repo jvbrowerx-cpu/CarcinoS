@@ -1047,7 +1047,7 @@ function renderCareTeamRows(rows) {
   const usesPaper = rows.some(r => r.source === 'trial' && (r.sections || []).includes('Trial publication'));
   if (usesPaper) srcLinks.push('trial publication');
   Object.entries(trialLinks).forEach(([u, n]) => srcLinks.push(`<a href="${escHtml(u)}" target="_blank" rel="noopener">${escHtml(n)} ↗</a>`));
-  return `<details class="care-team"><summary><span class="ct-dot" aria-hidden="true"></span>Care team <span class="ct-src-note">· ${escHtml(srcBits.join(' + '))}</span></summary>
+  return `<details class="care-team"><summary><span class="ct-dot" aria-hidden="true"></span>Care Team Takeaway <span class="ct-src-note">· ${escHtml(srcBits.join(' + '))}</span></summary>
     <div class="ct-rows">${rowHtml}
       <div class="ct-sources">Sources: ${srcLinks.join(' · ')}</div>
       <div class="ct-disc">${CT_DISCLAIMER}</div></div></details>`;

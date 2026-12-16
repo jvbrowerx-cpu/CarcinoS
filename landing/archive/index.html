@@ -207,6 +207,8 @@
   .card-source-link { font-size: 12px; color: var(--green); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; transition: opacity 0.15s; }
   .card-source-link:hover { opacity: 0.7; text-decoration: underline; }
   .card.inc .card-source-link, .card.hor .card-source-link { color: #222222; }
+  .card .cs-share-btn { color: var(--green); font-size: 12px; font-weight: 600; }
+  .card.inc .cs-share-btn, .card.hor .cs-share-btn { color: #222222; }
 
   /* ── empty / loading ── */
   .empty {
@@ -910,7 +912,10 @@ function renderCard(c) {
           <span class="tag ${tierTagClass}">${TIER_SIGNAL[c.tier]} ${TIER_LABEL[c.tier]}</span>
           ${c.evidence_strength ? `<span class="tag ${evidenceClass}">Evidence ${escHtml(c.evidence_strength)}</span>` : ''}
         </div>
-        ${c.source_url ? `<a class="card-source-link" href="${escHtml(c.source_url)}" target="_blank" rel="noopener">↗ Read paper</a>` : ''}
+        <div style="display:flex;align-items:center;gap:14px;">
+          <button type="button" class="cs-share-btn" data-share-id="${escHtml(c.id)}" data-share-title="${escHtml(c.title||'')}" data-share-sowhat="${escHtml(c.one_liner||'')}" data-share-paper="${escHtml(c.source_url||'')}" title="Share with a colleague"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share</button>
+          ${c.source_url ? `<a class="card-source-link" href="${escHtml(c.source_url)}" target="_blank" rel="noopener">↗ Read paper</a>` : ''}
+        </div>
       </div>
     </div>
   `;
@@ -1060,5 +1065,6 @@ function escHtml(s) {
 </script>
 <script src="/carcinos-track.js" defer></script>
 <script src="/carcinos-pageview.js" defer></script>
+<script src="/carcinos-share.js" defer></script>
 </body>
 </html>

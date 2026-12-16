@@ -277,7 +277,7 @@ def build_email_html(
         if ct_sources:
             care_team_row = f"""
               <tr><td style="padding-bottom:12px;">
-                <a href="https://carcino-s.com/this-week/#card-{_esc(str(a.id))}" style="display:block;background:#eef4ee;border-left:3px solid #4f8a5a;border-radius:4px;padding:7px 12px;font-size:12.5px;color:{text_dark};text-decoration:none;font-family:Helvetica,Arial,sans-serif;"><span style="color:#1db84a;font-size:13px;">&#9679;</span> <strong>Care team</strong> <span style="color:#3f4f43;">&middot; {_esc(ct_sources)} &mdash; details on the card &#8599;</span></a>
+                <a href="https://carcino-s.com/this-week/?utm_source=email&amp;utm_medium=digest#card-{_esc(str(a.id))}" style="display:block;background:#eef4ee;border-left:3px solid #4f8a5a;border-radius:4px;padding:7px 12px;font-size:12.5px;color:{text_dark};text-decoration:none;font-family:Helvetica,Arial,sans-serif;"><span style="color:#1db84a;font-size:13px;">&#9679;</span> <strong>Care team</strong> <span style="color:#3f4f43;">&middot; {_esc(ct_sources)} &mdash; details on the card &#8599;</span></a>
               </td></tr>"""
 
         # Contributing expert — photo, name and a link; the commentary itself is on the site
@@ -293,7 +293,7 @@ def build_email_html(
             _aff = f' &middot; {_esc(_x.get("affiliation"))}' if _x.get("affiliation") else ""
             expert_row = f"""
               <tr><td style="padding-bottom:12px;">
-                <a href="https://carcino-s.com/this-week/#card-{_esc(str(a.id))}" style="display:block;background:#eef4ee;border-left:3px solid #4f8a5a;border-radius:4px;padding:8px 12px;text-decoration:none;">
+                <a href="https://carcino-s.com/this-week/?utm_source=email&amp;utm_medium=digest#card-{_esc(str(a.id))}" style="display:block;background:#eef4ee;border-left:3px solid #4f8a5a;border-radius:4px;padding:8px 12px;text-decoration:none;">
                   <table cellpadding="0" cellspacing="0" border="0"><tr>
                     <td style="vertical-align:middle;padding-right:10px;">{_photo_html}</td>
                     <td style="vertical-align:middle;font-family:Helvetica,Arial,sans-serif;">
@@ -319,7 +319,7 @@ def build_email_html(
             )
         discuss_row = f"""
               <tr><td style="padding-bottom:14px;">
-                <a href="https://carcino-s.com/this-week/#card-{_esc(str(a.id))}" style="font-size:14px;font-weight:800;color:#7da27d;text-decoration:none;font-family:Helvetica,Arial,sans-serif;">&#128172; Discuss on CarcinoS &#8599;</a>{share_html}
+                <a href="https://carcino-s.com/this-week/?utm_source=email&amp;utm_medium=digest#card-{_esc(str(a.id))}" style="font-size:14px;font-weight:800;color:#7da27d;text-decoration:none;font-family:Helvetica,Arial,sans-serif;">&#128172; Discuss on CarcinoS &#8599;</a>{share_html}
               </td></tr>"""
 
         # Divider + bottom row
@@ -441,7 +441,7 @@ def build_email_html(
           <tr>
             <td style="font-size:12px;color:rgba(255,255,255,0.5);font-family:Helvetica,Arial,sans-serif;">View the full interactive digest online</td>
             <td align="right">
-              <a href="https://carcino-s.com/this-week" style="font-size:12px;font-weight:700;color:#72a37a;text-decoration:none;font-family:Helvetica,Arial,sans-serif;">Open this week &#8599;</a>
+              <a href="https://carcino-s.com/this-week/?utm_source=email&amp;utm_medium=digest" style="font-size:12px;font-weight:700;color:#72a37a;text-decoration:none;font-family:Helvetica,Arial,sans-serif;">Open this week &#8599;</a>
             </td>
           </tr>
         </table>
@@ -545,10 +545,10 @@ def build_email_text(alerts: list, scope: str, week_label: str, headline: str = 
                 out.append(f"  So what: {a.one_liner}")
             _x = getattr(a, "expert", None)
             if _x:
-                out.append(f"  Expert commentary from {_expert_name(_x)}: https://carcino-s.com/this-week/#card-{a.id}")
+                out.append(f"  Expert commentary from {_expert_name(_x)}: https://carcino-s.com/this-week/?utm_source=email&utm_medium=digest#card-{a.id}")
             _ct = _care_team_sources(getattr(a, "care_team_rows", None))
             if _ct:
-                out.append(f"  Care team ({_ct}): https://carcino-s.com/this-week/#card-{a.id}")
+                out.append(f"  Care team ({_ct}): https://carcino-s.com/this-week/?utm_source=email&utm_medium=digest#card-{a.id}")
             if a.source_url:
                 out.append(f"  Link: {a.source_url}")
             out.append("")
@@ -562,7 +562,7 @@ def build_email_text(alerts: list, scope: str, week_label: str, headline: str = 
         lines += ["NEW: " + ANNOUNCE_EMAIL_CATS_TEXT + " Choose what to receive: " + ANNOUNCE_EMAIL_CATS_LINK, ""]
     lines += [
         "-" * 50,
-        "View the full digest: https://carcino-s.com/this-week",
+        "View the full digest: https://carcino-s.com/this-week/?utm_source=email&utm_medium=digest",
         "Manage preferences / Unsubscribe: https://carcino-s.com/settings",
         "",
         "CarcinoS · Salient Oncology Intelligence · carcino-s.com",

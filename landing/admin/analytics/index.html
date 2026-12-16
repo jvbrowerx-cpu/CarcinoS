@@ -102,6 +102,29 @@
 
   <div id="statusMsg" class="notice info" hidden></div>
 
+  <div class="card" id="trafficCard" style="display:flex;flex-direction:column;gap:14px;">
+    <div class="top" style="gap:8px;">
+      <div><h2 class="h">Site traffic: everyone, signed in or not</h2>
+        <p class="sub">Anonymous counts of people using the site. Bots and the admin pages are left out. Started <span id="tStarted">when the setup was run</span>.</p></div>
+      <div class="legend"><span><span class="sw" style="background:var(--green)"></span>Visitors</span>
+        <span><span class="sw" style="background:#e0b84f"></span>Came from the email</span></div>
+    </div>
+    <div class="kpis">
+      <div class="card kpi"><div class="label">Page views</div><div class="v" id="tViews">—</div><div class="s tRange">&nbsp;</div></div>
+      <div class="card kpi"><div class="label">Unique visitors</div><div class="v" id="tVisitors">—</div><div class="s">One browser counts once</div></div>
+      <div class="card kpi"><div class="label">Came from the email</div><div class="v" id="tEmail">—</div><div class="s">Visitors who clicked through</div></div>
+      <div class="card kpi"><div class="label">Not signed in</div><div class="v" id="tGuests">—</div><div class="s" id="tGuestsSub">&nbsp;</div></div>
+    </div>
+    <div class="chart" id="trafficChart" role="img" aria-label="Visitors per day, and how many came from the email" style="gap:3px;"></div>
+    <div class="xl" id="trafficLabels" style="gap:3px;"></div>
+    <div class="row">
+      <div style="flex: 1 1 320px; min-width: 0;"><div class="label">Most viewed pages</div><div id="tPages"></div></div>
+      <div style="flex: 1 1 380px; min-width: 0;"><div class="label">Where visits came from</div>
+        <table style="margin-top:8px;"><thead><tr><th>Source</th><th class="num">Visitors</th><th class="num">Signed in</th><th class="num">Page views</th></tr></thead>
+        <tbody id="tSources"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table></div>
+    </div>
+  </div>
+
   <div class="kpis">
     <div class="card kpi"><div class="label">Registered members</div><div class="v" id="kRegistered">—</div><div class="s">Total accounts</div></div>
     <div class="card kpi"><div class="label">Active, last 7 days</div><div class="v" id="kActive">—</div><div class="s" id="kActiveSub">&nbsp;</div></div>
@@ -205,7 +228,10 @@
       <div><strong>Returning:</strong> active in this period and the one before it.</div>
       <div><strong>Read-paper click:</strong> a click on a card's "Read paper" link.</div>
       <div><strong>Likes and comments:</strong> read from the tables CarcinoS already keeps, so history from before tracking started is included.</div>
-      <div><strong>Emailed to:</strong> from the existing digest delivery records. Signed-out visitors are not tracked. Times are Eastern.</div>
+      <div><strong>Emailed to:</strong> from the existing digest delivery records. Times are Eastern.</div>
+      <div><strong>Site traffic:</strong> every page view on the public site by anyone, signed in or not, counted anonymously (no names or emails). A visitor is one browser, so the same person on a phone and a laptop counts twice. Bots, link scanners and the admin pages are left out, so these numbers run lower than Netlify's, which count every request.</div>
+      <div><strong>Came from the email:</strong> visitors who arrived through a link in the weekly email (links are tagged from the December 22 send on), or from a webmail site. A visit keeps its source for 30 minutes, so pages opened after clicking through still count as from the email.</div>
+      <div><strong>The member sections below</strong> still count signed-in members only, by name, as before.</div>
       <div><strong>Sign-up source:</strong> the tagged link someone arrived through (kept for 90 days), otherwise the site that sent them (e.g. Twitter, Google), otherwise "direct". Sign-ups from before this tracking started show as "not recorded".</div>
       <div><strong>Link opened:</strong> anonymous count of a tagged link being opened, once per browser per day. "Text shares started" counts members tapping Text a colleague.</div>
     </div>
@@ -369,7 +395,81 @@
     $('lmOut').value = base + join + 'utm_source=' + encodeURIComponent(src) + (med ? '&utm_medium=' + encodeURIComponent(med) : '');
   }
 
+  // ── Site traffic (everyone) ───────────────────────────────────────────
+  var PAGE_NAMES = { '/': 'Home', '/this-week/': 'This Week', '/archive/': 'Archive', '/about/': 'About',
+    '/s/': 'Shared card', '/share/': 'Share page', '/invite/': 'Invite', '/join/': 'Join', '/settings/': 'Settings',
+    '/education/': 'Education', '/privacy/': 'Privacy', '/tos/': 'Terms', '/disclaimer/': 'Disclaimer',
+    '/unsubscribe/': 'Unsubscribe', '/reset-password/': 'Reset password' };
+  var TRAFFIC_SRC = { 'email|digest': 'Weekly email', 'email|': 'Email (webmail)', 'direct|': 'Direct or unknown',
+    'share|card': 'Shared card link', 'linkedin|': 'LinkedIn', 'google|': 'Google', 'twitter|': 'X / Twitter',
+    'instagram|': 'Instagram', 'facebook|': 'Facebook', 'sdn|': 'Student Doctor Network' };
+  function pageName(p) {
+    var k = String(p || '/'); if (k.slice(-1) !== '/' && k.indexOf('.') === -1) k += '/';
+    return PAGE_NAMES[k] || p;
+  }
+  function trafficSrc(src, med) {
+    return TRAFFIC_SRC[(src || '') + '|' + (med || '')] || srcLabel(src, med);
+  }
+  function fmtDay(dateStr) {
+    var p = String(dateStr).split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
+    return d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+  }
+  function renderTrafficDaily(rows) {
+    var max = Math.max.apply(null, rows.map(function (r) { return Number(r.visitors) || 0; }).concat([1]));
+    var cols = 'repeat(' + rows.length + ', minmax(0, 1fr))';
+    $('trafficChart').style.gridTemplateColumns = cols;
+    $('trafficLabels').style.gridTemplateColumns = cols;
+    var every = Math.max(1, Math.ceil(rows.length / 10));
+    $('trafficChart').innerHTML = rows.map(function (r) {
+      var v = Number(r.visitors) || 0, e = Number(r.email_visitors) || 0;
+      var tip = fmtDay(r.day) + ': ' + n(v) + ' visitors, ' + n(e) + ' from the email, ' + n(r.views) + ' page views';
+      return '<div class="bar-col" title="' + esc(tip) + '">' + (rows.length <= 31 ? '<div style="font-size:11px;color:var(--text-2)">' + (v ? n(v) : '') + '</div>' : '') +
+        '<div class="bars" style="gap:2px;">' +
+        '<div class="bar" style="width:48%;background:var(--green);height:' + Math.round(v / max * 190) + 'px"></div>' +
+        '<div class="bar" style="width:48%;background:#e0b84f;height:' + Math.round(e / max * 190) + 'px"></div></div></div>';
+    }).join('');
+    $('trafficLabels').innerHTML = rows.map(function (r, i) {
+      return '<div style="white-space:nowrap">' + ((i % every === 0 || i === rows.length - 1) ? esc(fmtDay(r.day)) : '') + '</div>';
+    }).join('');
+  }
+  function loadTraffic() {
+    var d = days || null;
+    Array.prototype.forEach.call(document.querySelectorAll('.tRange'), function (el) { el.textContent = 'Last ' + rangeText(); });
+    Promise.all([
+      rpc('analytics_traffic_totals', { p_days: d }),
+      rpc('analytics_traffic_daily', { p_days: d || 90 }),
+      rpc('analytics_traffic_pages', { p_days: d }),
+      rpc('analytics_traffic_sources', { p_days: d })
+    ]).then(function (res) {
+      var t = (res[0] && res[0][0]) || {};
+      $('tViews').textContent = n(t.views);
+      $('tVisitors').textContent = n(t.visitors);
+      $('tEmail').textContent = n(t.email_visitors);
+      $('tGuests').textContent = n(t.guest_visitors);
+      $('tGuestsSub').textContent = t.visitors ? Math.round(t.guest_visitors / t.visitors * 100) + '% of visitors' : '';
+      var daily = res[1] || [];
+      var first = daily.filter(function (r) { return Number(r.views) > 0; })[0];
+      if (first) $('tStarted').textContent = fmtDay(first.day);
+      renderTrafficDaily(daily);
+      var pages = (res[2] || []).map(function (r) { return { l: pageName(r.path), v: r.views }; });
+      $('tPages').innerHTML = pages.length ? hbars(pages, 'l', 'v') : '<div class="empty">No page views in this period yet.</div>';
+      var src = res[3] || [];
+      $('tSources').innerHTML = src.length ? src.map(function (r) {
+        return '<tr><td>' + esc(trafficSrc(r.source, r.medium)) + '</td><td class="num">' + n(r.visitors) + '</td><td class="num">' + n(r.members) + '</td><td class="num">' + n(r.views) + '</td></tr>';
+      }).join('') : '<tr><td colspan="4" class="empty">No visits in this period yet.</td></tr>';
+    }).catch(function (e) {
+      var msg = (e && e.message) || String(e);
+      var t = /does not exist|could not find/i.test(msg)
+        ? 'Not set up yet. Run CarcinoS_site_traffic_setup.sql in Supabase.'
+        : 'Could not load: ' + msg;
+      $('tPages').innerHTML = '<div class="empty">' + esc(t) + '</div>';
+      $('tSources').innerHTML = '<tr><td colspan="4" class="empty">' + esc(t) + '</td></tr>';
+    });
+  }
+
   function loadAll() {
+    loadTraffic();
     loadSources();
     showStatus('Loading…');
     var d = days || null;

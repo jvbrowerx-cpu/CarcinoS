@@ -82,3 +82,16 @@ jobs:
 
           echo "Running delivery: days=$DAYS dry_run=${DRY:-false} user_email=${USER_EMAIL:-all}"
           python -m carcinos_ingestion.deliver --days $DAYS $DRY_FLAG $USER_FLAG
+
+      - name: Share pictures for new website cards
+        # Makes the CarcinoS picture for cards published in the last 30 days that
+        # were not emailed to anyone (so sharing them from the website shows the
+        # paper's own picture). Never affects the email; a failure here is ignored.
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        continue-on-error: true
+        env:
+          SUPABASE_URL:              ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cd pipeline
+          python -m carcinos_ingestion.share_backfill --days 30

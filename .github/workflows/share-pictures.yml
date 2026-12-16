@@ -1,0 +1,35 @@
+name: Share pictures for all cards
+
+# Run by hand (Actions → "Share pictures for all cards" → Run workflow).
+# Makes the CarcinoS share picture for every published card that does not have
+# one yet, so any card shared from the website (This Week or Archive) shows its
+# own picture in Messages. Only adds pictures; changes and sends nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Only cards published in the last N days (leave blank for all)'
+        required: false
+        default: ''
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          cd pipeline
+          pip install -r carcinos_ingestion/requirements.txt
+      - name: Make missing share pictures
+        env:
+          SUPABASE_URL:              ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cd pipeline
+          D="${{ github.event.inputs.days }}"
+          if [ -n "$D" ]; then python -m carcinos_ingestion.share_backfill --days "$D"; else python -m carcinos_ingestion.share_backfill; fi

@@ -625,7 +625,7 @@ const SITE_LABEL = {
   gynecologic: 'Gynecologic', hematologic: 'Hematologic',
   gastrointestinal: 'GI', head_neck: 'Head & Neck',
   cns: 'CNS', sarcoma: 'Sarcoma', cutaneous: 'Cutaneous',
-  pediatric: 'Pediatric', benign: 'Benign',
+  pediatric: 'Pediatric', benign: 'Benign', all_cancers: 'All cancers',
 };
 
 const PAGE_SIZE = 20;
@@ -783,7 +783,7 @@ function applyFilters() {
     if (activeTier !== 'all' && a.tier !== activeTier) return false;
     // Site filter — use only confirmed DB code, no keyword inference
     if (activeSite !== 'all') {
-      if (a.disease_site_code !== activeSite) return false;
+      if (a.disease_site_code !== activeSite && a.disease_site_code !== 'all_cancers') return false;
     }
     // Keyword search
     if (q) {

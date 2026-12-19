@@ -714,6 +714,7 @@
           <option value="sarcoma">Sarcoma</option>
           <option value="pediatric">Pediatric</option>
           <option value="benign">Benign</option>
+          <option value="all_cancers">All cancers (goes to everyone)</option>
         </select>
       </div>
     </div>
@@ -820,6 +821,7 @@
         <option value="sarcoma">Sarcoma</option>
         <option value="pediatric">Pediatric</option>
         <option value="benign">Benign</option>
+        <option value="all_cancers">All cancers (goes to everyone)</option>
       </select>
     </div>
 
@@ -1573,6 +1575,7 @@ function renderFDAAddForm() {
           <option value="sarcoma">Sarcoma / Bone</option>
           <option value="pediatric">Pediatric</option>
           <option value="benign">Benign</option>
+          <option value="all_cancers">All cancers (goes to everyone)</option>
         </select>
       </div>
       <div class="fda-form-actions">
@@ -1642,6 +1645,7 @@ async function submitFDAManual() {
       is_manually_added: true,
       grounded: true,
       journal: 'FDA Oncology',
+      disease_site_code: site,
       why_it_matters: ['FDA approval — practice-changing by definition.'],
     };
 
@@ -1981,6 +1985,7 @@ function renderCard(c) {
             <option value="sarcoma"        ${c.disease_site_code === 'sarcoma'        ? 'selected' : ''}>Sarcoma</option>
             <option value="pediatric"      ${c.disease_site_code === 'pediatric'      ? 'selected' : ''}>Pediatric</option>
             <option value="benign"         ${c.disease_site_code === 'benign'         ? 'selected' : ''}>Benign</option>
+            <option value="all_cancers"    ${c.disease_site_code === 'all_cancers'    ? 'selected' : ''}>All cancers (goes to everyone)</option>
           </select>
         </div>
         <div class="edit-row">
@@ -2354,7 +2359,7 @@ function formatSite(site) {
     breast: 'Breast', thoracic: 'Thoracic', gastrointestinal: 'GI',
     gu: 'GU', gynecologic: 'Gynecologic', hematologic: 'Hematology',
     cns: 'CNS', head_neck: 'Head & Neck', cutaneous: 'Cutaneous', sarcoma: 'Sarcoma',
-    pediatric: 'Pediatric', benign: 'Benign'
+    pediatric: 'Pediatric', benign: 'Benign', all_cancers: 'All cancers'
   };
   return map[site] || site || '';
 }
@@ -2385,7 +2390,7 @@ const SITE_DISPLAY_NAMES = {
   breast: 'Breast', thoracic: 'Thoracic', gu: 'GU', head_neck: 'Head & Neck',
   gynecologic: 'Gynecologic', hematologic: 'Hematologic', pediatric: 'Pediatric',
   cns: 'CNS', sarcoma: 'Sarcoma', gastrointestinal: 'GI', cutaneous: 'Cutaneous',
-  benign: 'Benign',
+  benign: 'Benign', all_cancers: 'All cancers',
 };
 
 function renderScopeLabel(c) {

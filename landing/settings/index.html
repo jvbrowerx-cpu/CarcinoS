@@ -594,7 +594,8 @@ async function loadApp(user) {
     .from('disease_sites')
     .select('id, code, name, status')
     .order('name');
-  allSites = sites || [];
+  // "All cancers" is an editor-only site (cards go to everyone), not a subscription choice.
+  allSites = (sites || []).filter(s => s.code !== 'all_cancers');
   allSites.forEach(s => siteCodeToId[s.code] = s.id);
 
   // The signed-in account (auth) and the subscriber record (public.users) have

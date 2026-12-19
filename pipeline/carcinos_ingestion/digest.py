@@ -39,6 +39,7 @@ SITE_LABEL = {
     "gu": "GU", "gynecologic": "Gynecologic", "hematologic": "Hematology",
     "cns": "CNS", "head_neck": "Head & Neck", "cutaneous": "Cutaneous",
     "sarcoma": "Sarcoma", "pediatric": "Pediatric", "benign": "Benign",
+    "all_cancers": "All cancers",
 }
 TIER_LABEL = {"A": "Practice Impacting", "B": "Incremental", "C": "Horizon"}
 TIER_SIGNAL = {"A": "■ ■ ■", "B": "■ ■", "C": "■"}

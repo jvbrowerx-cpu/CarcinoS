@@ -1354,11 +1354,15 @@ function buildCoveragePanel(s) {
 }
 
 function getWeekStart() {
-  // Pipeline runs Sunday night — week boundary must include Sunday.
-  // Roll back to the most recent Sunday (today if it IS Sunday).
+  // The review week starts the day after the weekly email goes out
+  // (delivery runs Tuesday evening), so it starts on WEDNESDAY.
+  // That way a pipeline run on Saturday, Sunday or Monday stays in the
+  // review queue until that week's email has been sent.
+  // (Previously this rolled back to Sunday, which hid a Saturday run
+  // as soon as Sunday arrived.)
   const d = new Date();
-  const day = d.getDay(); // 0=Sun, 1=Mon, …, 6=Sat
-  d.setDate(d.getDate() - day); // subtracts days since last Sunday
+  const day = d.getDay(); // 0=Sun, 1=Mon, …, 3=Wed, …, 6=Sat
+  d.setDate(d.getDate() - ((day - 3 + 7) % 7)); // most recent Wednesday (today if Wednesday)
   // Use LOCAL year/month/day to avoid UTC-offset shifting the date boundary.
   // (toISOString() converts to UTC, which pushes a US Sunday into Monday UTC.)
   const y  = d.getFullYear();

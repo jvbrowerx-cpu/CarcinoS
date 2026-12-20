@@ -102,7 +102,9 @@ PRIMARY_FEEDS: dict[str, tuple[str, str]] = {
         "JOURNAL_EARLY_ACCESS",
     ),
     "IJROBP": (
-        "https://www.redjournal.org/action/showFeed?jc=ijrobp&type=etoc&feed=rss",
+        # Old address (action/showFeed?jc=ijrobp…) returns 404 as of Dec 2026.
+        # Articles-in-press feed on redjournal.org (RSS 1.0, ISO dc:date).
+        "https://www.redjournal.org/inpress.rss",
         "JOURNAL_EARLY_ACCESS",
     ),
     "ANN_ONCO": (
@@ -289,6 +291,16 @@ def _parse_entry_date(entry) -> tuple[Optional[date], str]:
         if raw:
             try:
                 d = parsedate_to_datetime(raw).date()
+                return d, d.isoformat()
+            except Exception:
+                pass
+    # RSS 1.0 / Atom feeds (e.g. IJROBP) give ISO dates ("2026-12-17") that
+    # parsedate_to_datetime can't read; feedparser has already parsed them.
+    for attr in ("published_parsed", "updated_parsed"):
+        tm = getattr(entry, attr, None)
+        if tm:
+            try:
+                d = date(tm.tm_year, tm.tm_mon, tm.tm_mday)
                 return d, d.isoformat()
             except Exception:
                 pass

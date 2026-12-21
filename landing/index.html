@@ -156,7 +156,7 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        padding: 130px 48px 0;
+        padding: 140px 48px 0;
     }
     .hero-inner {
         max-width: 1100px;
@@ -1984,6 +1984,25 @@
 <body>
     <canvas id="starfield">
     </canvas>
+    <!-- ═══ Top marquee: ACRO partnership + experts ═══ -->
+    <style>
+      .tk{position:fixed;top:60px;left:0;right:0;z-index:99;height:48px;overflow:hidden;background:rgba(22,38,27,.95);border-bottom:1px solid rgba(114,163,122,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+      .tk-track{display:flex;width:max-content;height:100%;align-items:center;animation:tk-scroll 95s linear infinite}
+      .tk:hover .tk-track{animation-play-state:paused}
+      .tk-seq{display:flex;align-items:center;flex:none}
+      .tk-i,.tk-x{display:inline-flex;align-items:center;white-space:nowrap;font-size:15.5px;color:rgba(240,244,241,.88);padding:0 22px}
+      a.tk-i,a.tk-x{text-decoration:none}a.tk-i:hover b,a.tk-x:hover b{color:#9fd0a7}
+      .tk-i b,.tk-x b{color:#f0f4f1;font-weight:600}
+      .tk-x img{width:32px;height:32px;border-radius:50%;object-fit:cover;border:1.5px solid #72a37a;margin-right:8px}
+      .tk-dot{width:9px;height:9px;border-radius:50%;background:#72a37a;margin-right:9px;flex:none}
+      .tk-sep{color:rgba(114,163,122,.8);font-size:12px;padding:0 10px}
+      @keyframes tk-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+      @media (prefers-reduced-motion:reduce){.tk-track{animation:none}}
+      @media (max-width:800px){.hero{padding-top:128px!important}.tk{height:40px}.tk-i,.tk-x{font-size:13.5px;padding:0 16px}.tk-x img{width:26px;height:26px}.tk-track{animation-duration:75s}}
+    </style>
+    <div class="tk" role="region" aria-label="CarcinoS news">
+      <div class="tk-track"><div class="tk-seq"><span class="tk-i"><span class="tk-dot"></span><span><b>New partnership:</b> CarcinoS is now featured in ACRO&rsquo;s <i>RadOnc Weekly</i>, starting January 2027</span></span><span class="tk-sep">&#9670;</span><a class="tk-i" href="#experts"><span class="tk-dot"></span><b>Welcome to our Contributing Clinical Experts!</b></a><a class="tk-x" href="#experts"><img src="/experts/witek.jpg" alt="" width="32" height="32"><span><b>Matthew E. Witek, MD, MS</b> · Georgetown</span></a><a class="tk-x" href="#experts"><img src="/experts/amini.jpg" alt="" width="32" height="32"><span><b>Arya Amini, MD</b> · City of Hope</span></a><a class="tk-x" href="#experts"><img src="/experts/wojcieszynski.jpg" alt="" width="32" height="32"><span><b>Andrzej Wójcieszynski, MD</b> · Kaiser Permanente Denver</span></a><a class="tk-x" href="#experts"><img src="/experts/decesaris.jpg" alt="" width="32" height="32"><span><b>Cristina DeCesaris, MD</b> · Huntsman Cancer Institute</span></a><a class="tk-x" href="#experts"><img src="/experts/freese.jpg" alt="" width="32" height="32"><span><b>Christopher Freese, MD</b> · The Christ Hospital</span></a><a class="tk-x" href="#experts"><img src="/experts/lester-coll.jpg" alt="" width="32" height="32"><span><b>Nataniel H. Lester-Coll, MD</b> · University of Vermont</span></a><span class="tk-sep">&#9670;</span><a class="tk-i" href="/this-week/"><span class="tk-dot"></span><span><b>This week on CarcinoS:</b> see the latest practice-impacting studies &rarr;</span></a><span class="tk-sep">&#9670;</span><a class="tk-i tk-signup" href="#"><span class="tk-dot"></span><span><b>Request access</b> to get your personalized weekly picks &rarr;</span></a><span class="tk-sep">&#9670;</span></div><div class="tk-seq" aria-hidden="true"><span class="tk-i"><span class="tk-dot"></span><span><b>New partnership:</b> CarcinoS is now featured in ACRO&rsquo;s <i>RadOnc Weekly</i>, starting January 2027</span></span><span class="tk-sep">&#9670;</span><a class="tk-i" href="#experts"><span class="tk-dot"></span><b>Welcome to our Contributing Clinical Experts!</b></a><a class="tk-x" href="#experts"><img src="/experts/witek.jpg" alt="" width="32" height="32"><span><b>Matthew E. Witek, MD, MS</b> · Georgetown</span></a><a class="tk-x" href="#experts"><img src="/experts/amini.jpg" alt="" width="32" height="32"><span><b>Arya Amini, MD</b> · City of Hope</span></a><a class="tk-x" href="#experts"><img src="/experts/wojcieszynski.jpg" alt="" width="32" height="32"><span><b>Andrzej Wójcieszynski, MD</b> · Kaiser Permanente Denver</span></a><a class="tk-x" href="#experts"><img src="/experts/decesaris.jpg" alt="" width="32" height="32"><span><b>Cristina DeCesaris, MD</b> · Huntsman Cancer Institute</span></a><a class="tk-x" href="#experts"><img src="/experts/freese.jpg" alt="" width="32" height="32"><span><b>Christopher Freese, MD</b> · The Christ Hospital</span></a><a class="tk-x" href="#experts"><img src="/experts/lester-coll.jpg" alt="" width="32" height="32"><span><b>Nataniel H. Lester-Coll, MD</b> · University of Vermont</span></a><span class="tk-sep">&#9670;</span><a class="tk-i" href="/this-week/"><span class="tk-dot"></span><span><b>This week on CarcinoS:</b> see the latest practice-impacting studies &rarr;</span></a><span class="tk-sep">&#9670;</span><a class="tk-i tk-signup" href="#"><span class="tk-dot"></span><span><b>Request access</b> to get your personalized weekly picks &rarr;</span></a><span class="tk-sep">&#9670;</span></div></div>
+    </div>
     <nav>
         <a class="nav-brand" href="#">
             <div class="nav-logo">C<span style="color:var(--green)">S</span></div>
@@ -3124,6 +3143,7 @@
             state = { step: 0, email: '', scope: 'all', sites: [], delivery: 'email', categories: ['practice_impacting'] };
         }
         trigger.addEventListener('click', openModal);
+        document.querySelectorAll('.tk-signup').forEach(function(a){ a.addEventListener('click', openModal); });
         var triggerMobile = document.getElementById('earlyAccessTriggerMobile');
         if (triggerMobile) triggerMobile.addEventListener('click', openModal);
         closeBtn.addEventListener('click', closeModal);

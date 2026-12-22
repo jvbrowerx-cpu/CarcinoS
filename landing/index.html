@@ -1984,68 +1984,35 @@
 <body>
     <canvas id="starfield">
     </canvas>
-    <!-- ═══ Top marquee: ACRO partnership + experts ═══ -->
+    <!-- ═══ Top announcement bar (static): ACRO partnership + experts ═══ -->
     <style>
-      .tk{position:absolute;top:60px;left:0;right:0;z-index:99;height:48px;overflow:hidden;background:#7DA27D;border-bottom:1px solid #6a8f6a}
-      .tk-track{display:flex;width:max-content;height:100%;align-items:center;will-change:transform}
-      .tk{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.tk.dragging{cursor:grabbing}.tk img{-webkit-user-drag:none;pointer-events:none}.tk a{-webkit-user-drag:none}
-            .tk-seq{display:flex;align-items:center;flex:none}
-      .tk-i,.tk-x{display:inline-flex;align-items:center;white-space:nowrap;font-size:15.5px;color:#14211a;padding:0 22px}
-      a.tk-i,a.tk-x{text-decoration:none}a.tk-i:hover b,a.tk-x:hover b{color:#ffffff}
-      .tk-i b,.tk-x b{color:#0b0f0c;font-weight:700}
-      .tk-x img{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #ffffff;margin-right:8px}
-      .tk-dot{width:9px;height:9px;border-radius:50%;background:#0b0f0c;margin-right:9px;flex:none}
-      .tk-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;padding:3px 6px;margin-right:10px;height:34px;box-sizing:border-box}.tk-logo img{height:28px;width:auto;border:0;border-radius:0;margin:0}
-      .tk-sep{color:rgba(11,15,12,.55);font-size:12px;padding:0 10px}
-      @keyframes tk-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-      
-      @media (max-width:800px){.hero{padding-top:128px!important}.tk{height:40px}.tk-i,.tk-x{font-size:13.5px;padding:0 16px}.tk-x img{width:26px;height:26px}}
+      .tk{position:absolute;top:60px;left:0;right:0;z-index:99;min-height:48px;background:#7DA27D;border-bottom:1px solid #6a8f6a;display:flex;align-items:center;justify-content:center;gap:18px;padding:6px 20px;box-sizing:border-box;flex-wrap:wrap;color:#14211a;font-size:15px;line-height:1.35}
+      .tk a{color:inherit;text-decoration:none}
+      .tk b{color:#0b0f0c;font-weight:700}
+      .tk-acro{display:inline-flex;align-items:center;gap:10px}
+      .tk-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;padding:3px 6px;height:34px;box-sizing:border-box;flex:none}
+      .tk-logo img{height:28px;width:auto}
+      .tk-sep{color:rgba(11,15,12,.45);font-size:12px}
+      .tk-exp{display:inline-flex;align-items:center;gap:10px;font-weight:700;color:#0b0f0c}
+      .tk-exp:hover span{text-decoration:underline}
+      .tk-av{display:inline-flex}
+      .tk-av img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid #fff;margin-left:-8px}
+      .tk-av img:first-child{margin-left:0}
+      .tk .short{display:none}
+      @media (max-width:800px){
+        .hero{padding-top:166px!important}
+        .tk{font-size:13px;gap:8px 12px;padding:6px 12px}
+        .tk .long{display:none} .tk .short{display:inline}
+        .tk-sep{display:none}
+        .tk-logo{height:28px} .tk-logo img{height:22px}
+        .tk-av img{width:22px;height:22px}
+      }
     </style>
     <div class="tk" role="region" aria-label="CarcinoS news">
-      <div class="tk-track"><div class="tk-seq"><span class="tk-i"><span class="tk-logo"><img src="/partners/acro-logo.png" alt="ACRO" width="22" height="26"></span><span><b>CarcinoS is now partnered with ACRO</b> to provide the weekly education updates in ACRO&rsquo;s revamped <i>RadOnc Weekly</i>, starting January 2027</span></span><span class="tk-sep">&#9670;</span><a class="tk-i" href="/about/"><span class="tk-dot"></span><b>Welcome to our Contributing Clinical Experts!</b></a><a class="tk-x" href="/about/#expert-witek"><img src="/experts/witek.jpg" alt="" width="32" height="32"><span><b>Matthew E. Witek, MD, MS</b> · Georgetown</span></a><a class="tk-x" href="/about/#expert-amini"><img src="/experts/amini.jpg" alt="" width="32" height="32"><span><b>Arya Amini, MD</b> · City of Hope</span></a><a class="tk-x" href="/about/#expert-wojcieszynski"><img src="/experts/wojcieszynski.jpg" alt="" width="32" height="32"><span><b>Andrzej Wójcieszynski, MD</b> · Kaiser Permanente Denver</span></a><a class="tk-x" href="/about/#expert-decesaris"><img src="/experts/decesaris.jpg" alt="" width="32" height="32"><span><b>Cristina DeCesaris, MD</b> · Huntsman Cancer Institute</span></a><a class="tk-x" href="/about/#expert-freese"><img src="/experts/freese.jpg" alt="" width="32" height="32"><span><b>Christopher Freese, MD</b> · The Christ Hospital</span></a><a class="tk-x" href="/about/#expert-lester-coll"><img src="/experts/lester-coll.jpg" alt="" width="32" height="32"><span><b>Nataniel H. Lester-Coll, MD</b> · University of Vermont</span></a><span class="tk-sep">&#9670;</span><a class="tk-i" href="/this-week/"><span class="tk-dot"></span><span><b>This week on CarcinoS:</b> see the latest practice-impacting studies &rarr;</span></a><span class="tk-sep">&#9670;</span><a class="tk-i tk-signup" href="#"><span class="tk-dot"></span><span><b>Sign up</b> to get your personalized weekly picks &rarr;</span></a><span class="tk-sep">&#9670;</span></div><div class="tk-seq" aria-hidden="true"><span class="tk-i"><span class="tk-logo"><img src="/partners/acro-logo.png" alt="ACRO" width="22" height="26"></span><span><b>CarcinoS is now partnered with ACRO</b> to provide the weekly education updates in ACRO&rsquo;s revamped <i>RadOnc Weekly</i>, starting January 2027</span></span><span class="tk-sep">&#9670;</span><a class="tk-i" href="/about/"><span class="tk-dot"></span><b>Welcome to our Contributing Clinical Experts!</b></a><a class="tk-x" href="/about/#expert-witek"><img src="/experts/witek.jpg" alt="" width="32" height="32"><span><b>Matthew E. Witek, MD, MS</b> · Georgetown</span></a><a class="tk-x" href="/about/#expert-amini"><img src="/experts/amini.jpg" alt="" width="32" height="32"><span><b>Arya Amini, MD</b> · City of Hope</span></a><a class="tk-x" href="/about/#expert-wojcieszynski"><img src="/experts/wojcieszynski.jpg" alt="" width="32" height="32"><span><b>Andrzej Wójcieszynski, MD</b> · Kaiser Permanente Denver</span></a><a class="tk-x" href="/about/#expert-decesaris"><img src="/experts/decesaris.jpg" alt="" width="32" height="32"><span><b>Cristina DeCesaris, MD</b> · Huntsman Cancer Institute</span></a><a class="tk-x" href="/about/#expert-freese"><img src="/experts/freese.jpg" alt="" width="32" height="32"><span><b>Christopher Freese, MD</b> · The Christ Hospital</span></a><a class="tk-x" href="/about/#expert-lester-coll"><img src="/experts/lester-coll.jpg" alt="" width="32" height="32"><span><b>Nataniel H. Lester-Coll, MD</b> · University of Vermont</span></a><span class="tk-sep">&#9670;</span><a class="tk-i" href="/this-week/"><span class="tk-dot"></span><span><b>This week on CarcinoS:</b> see the latest practice-impacting studies &rarr;</span></a><span class="tk-sep">&#9670;</span><a class="tk-i tk-signup" href="#"><span class="tk-dot"></span><span><b>Sign up</b> to get your personalized weekly picks &rarr;</span></a><span class="tk-sep">&#9670;</span></div></div>
+      <span class="tk-acro"><span class="tk-logo"><img src="/partners/acro-logo.png" alt="ACRO" width="22" height="26"></span><span class="long"><b>CarcinoS is now partnered with ACRO</b> to provide the weekly education updates in ACRO&rsquo;s revamped <i>RadOnc Weekly</i></span><span class="short"><b>Now partnered with ACRO</b> for <i>RadOnc Weekly</i></span></span>
+      <span class="tk-sep">&#9670;</span>
+      <a class="tk-exp" href="/about/#experts"><span class="tk-av"><img src="/experts/witek.jpg" alt="" width="26" height="26"><img src="/experts/amini.jpg" alt="" width="26" height="26"><img src="/experts/wojcieszynski.jpg" alt="" width="26" height="26"><img src="/experts/decesaris.jpg" alt="" width="26" height="26"><img src="/experts/freese.jpg" alt="" width="26" height="26"><img src="/experts/lester-coll.jpg" alt="" width="26" height="26"></span><span>Meet our experts &rarr;</span></a>
     </div>
-
-    <script>
-    (function(){
-      var bar=document.querySelector('.tk'); if(!bar) return;
-      var track=bar.querySelector('.tk-track'), seq=track.querySelector('.tk-seq');
-      var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var speed=reduce?0:(window.innerWidth<800?42:52); // px per second
-      var x=0, last=null, hover=false, down=false, startX=0, startOff=0, moved=0, vel=0, lastMoveX=0, lastMoveT=0;
-      function w(){ return seq.offsetWidth||1; }
-      function wrap(){ var W=w(); x=((x%W)+W)%W; }
-      function draw(){ track.style.transform='translateX('+(-x)+'px)'; }
-      function tick(t){
-        if(last==null) last=t; var dt=Math.min((t-last)/1000,0.05); last=t;
-        if(!down){
-          if(Math.abs(vel)>5){ x+=vel*dt; vel*=Math.pow(0.04,dt); }   // fling glide
-          else if(!hover){ x+=speed*dt; }
-          wrap(); draw();
-        }
-        requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-      bar.addEventListener('mouseenter',function(){hover=true;});
-      bar.addEventListener('mouseleave',function(){hover=false;});
-      bar.addEventListener('pointerdown',function(e){
-        down=true; moved=0; vel=0; startX=e.clientX; startOff=x; lastMoveX=e.clientX; lastMoveT=performance.now();
-        bar.classList.add('dragging');
-      });
-      window.addEventListener('pointermove',function(e){
-        if(!down) return;
-        var d=e.clientX-startX; moved=Math.max(moved,Math.abs(d));
-        if(moved>4 && !bar.hasPointerCapture(e.pointerId)){ try{bar.setPointerCapture(e.pointerId);}catch(_){} }
-        x=startOff-d; wrap(); draw();
-        var now=performance.now(), dtm=now-lastMoveT;
-        if(dtm>0){ vel=-(e.clientX-lastMoveX)/dtm*1000; } lastMoveX=e.clientX; lastMoveT=now;
-      });
-      function up(){ if(!down) return; down=false; bar.classList.remove('dragging'); if(performance.now()-lastMoveT>120) vel=0; vel=Math.max(-3000,Math.min(3000,vel)); }
-      window.addEventListener('pointerup',up); window.addEventListener('pointercancel',up);
-      bar.addEventListener('dragstart',function(e){ e.preventDefault(); });
-      // a drag should not count as a click on a link
-      bar.addEventListener('click',function(e){ if(moved>4){ e.preventDefault(); e.stopPropagation(); } },true);
-    })();
-    </script>
     <nav>
         <a class="nav-brand" href="#">
             <div class="nav-logo">C<span style="color:var(--green)">S</span></div>

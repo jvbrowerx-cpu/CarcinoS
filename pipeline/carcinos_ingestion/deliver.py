@@ -63,6 +63,28 @@ def _plain(s: str) -> str:
     return " ".join(html.unescape(_TAGS.sub(" ", s or "")).split())
 
 
+def _card_links(a) -> list[tuple[str, str]]:
+    """(text, url) for the links at the foot of a card. Normally just "Read paper".
+
+    An FDA approval card with an attached paper gets two: "FDA approval" and
+    "Read paper (NEJM)".
+    """
+    source = (getattr(a, "source_url", "") or "").strip()
+    paper = getattr(a, "supporting_paper", None)
+    if not paper:
+        return [("Read paper", source)] if source else []
+    links = []
+    if source and source != paper["url"]:
+        host = (urllib.parse.urlsplit(source).hostname or "").lower()
+        is_fda = (getattr(a, "conference_source", "") == "FDA"
+                  or (getattr(a, "journal", "") or "").upper().startswith("FDA")
+                  or host == "fda.gov" or host.endswith(".fda.gov"))
+        links.append(("FDA approval" if is_fda else "Source", source))
+    journal = paper.get("journal") or ""
+    links.append((f"Read paper ({journal})" if journal else "Read paper", paper["url"]))
+    return links
+
+
 def _share_links(a) -> tuple[str, str]:
     """Return (mailto_href, text_href) for one card, or ("", "") when off.
 
@@ -76,7 +98,8 @@ def _share_links(a) -> tuple[str, str]:
         return "", ""
     title = _plain(getattr(a, "title", "")) or "An oncology paper"
     so_what = _plain(getattr(a, "one_liner", ""))
-    paper = (getattr(a, "source_url", "") or "").strip()
+    # The paper itself when one is attached to an FDA card, else the card's link.
+    paper = (_card_links(a) or [("", "")])[-1][1]
     short_title = title if len(title) <= 110 else title[:107].rstrip() + "..."
     subject = f"Worth a look: {short_title}"
     body_parts = ["Thought you'd want to see this one:", title]
@@ -329,8 +352,18 @@ def build_email_html(
             evidence_cell = f'<td style="vertical-align:middle;"><span style="font-size:10px;font-weight:700;letter-spacing:0.5px;color:{badge_color};border:1px solid {badge_color};border-radius:4px;padding:3px 8px;font-family:Helvetica,Arial,sans-serif;">EVIDENCE {ev}</span></td>'
 
         source_cell = ""
-        if a.source_url:
-            source_cell = f'<td align="right" style="vertical-align:middle;"><a href="{_esc(a.source_url)}" style="font-size:12px;font-weight:700;color:{text_dark};text-decoration:none;font-family:Helvetica,Arial,sans-serif;">&#8599; Read paper &nbsp;&#9632;&nbsp;&#9632;&nbsp;&#9632;</a></td>'
+        links = _card_links(a)
+        if links:
+            _style = (f"font-size:12px;font-weight:700;color:{text_dark};text-decoration:none;"
+                      "font-family:Helvetica,Arial,sans-serif;"
+                      + ("white-space:nowrap;" if len(links) > 1 else ""))
+            if len(links) > 1:  # keep the Evidence badge on one line on phones
+                evidence_cell = evidence_cell.replace("font-size:10px;", "white-space:nowrap;font-size:10px;", 1)
+            _links_html = " &nbsp; ".join(
+                f'<a href="{_esc(u)}" style="{_style}">&#8599; {_esc(t)}'
+                + (" &nbsp;&#9632;&nbsp;&#9632;&nbsp;&#9632;" if len(links) == 1 else "") + "</a>"
+                for t, u in links)
+            source_cell = f'<td align="right" style="vertical-align:middle;{"padding-left:14px;line-height:1.7;" if len(links) > 1 else ""}">{_links_html}</td>'
 
         bottom_row = ""
         if evidence_cell or source_cell:
@@ -549,8 +582,11 @@ def build_email_text(alerts: list, scope: str, week_label: str, headline: str = 
             _ct = _care_team_sources(getattr(a, "care_team_rows", None))
             if _ct:
                 out.append(f"  Care team ({_ct}): https://carcino-s.com/this-week/?utm_source=email&utm_medium=digest#card-{a.id}")
-            if a.source_url:
-                out.append(f"  Link: {a.source_url}")
+            links = _card_links(a)
+            if len(links) == 1:
+                out.append(f"  Link: {links[0][1]}")
+            else:
+                out.extend(f"  {t}: {u}" for t, u in links)
             out.append("")
         return out
 

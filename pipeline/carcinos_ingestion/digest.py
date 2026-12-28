@@ -72,10 +72,24 @@ class FlatAlert:
     # Care Team rows — editor-approved, built only from the trial and FDA label.
     # Empty / None = not shown.
     care_team_rows: list = None  # type: ignore[assignment]
+    # The paper behind an FDA approval, set by the editor in the admin portal.
+    # {"url": ..., "journal": ...} or None = the card has its one usual link.
+    supporting_paper: Optional[dict] = None
 
     def __post_init__(self):
         if self.audience is None:
             self.audience = ['broad_oncology', 'radiation_oncology']
+
+
+def _supporting_paper(s: dict) -> Optional[dict]:
+    """The editor-attached paper behind an FDA approval card, or None."""
+    p = s.get("supporting_paper")
+    if not isinstance(p, dict):
+        return None
+    url = str(p.get("url") or "").strip()
+    if not url.lower().startswith(("https://", "http://")):
+        return None
+    return {"url": url, "journal": str(p.get("journal") or "").strip()}
 
 
 def _source_url(src0: dict, trial: dict) -> str:
@@ -165,6 +179,7 @@ def _flatten_alert(row: dict[str, Any]) -> FlatAlert:
         audience=row.get("audience") or ['broad_oncology', 'radiation_oncology'],
         conference_source=s.get("conference_source") or "",
         care_team_rows=list(s.get("care_team_rows") or []),
+        supporting_paper=_supporting_paper(s),
     )
 
 
@@ -260,6 +275,7 @@ def fetch_for_user(
             source_url=_source_url(src0, trial),
             conference_source=s.get("conference_source") or "",
             care_team_rows=list(s.get("care_team_rows") or []),
+            supporting_paper=_supporting_paper(s),
         )
 
     return [_flat(r) for r in rows], scope

@@ -881,6 +881,23 @@ const SITE_LABEL = {
 const TIER_LABEL  = { A: 'Practice Impacting', B: 'Incremental', C: 'Horizon' };
 const TIER_SIGNAL = { A: '■ ■ ■', B: '■ ■', C: '■' };
 
+// ── Supporting paper: an FDA approval card can carry the paper behind it. ──
+// Stored in summary_json.supporting_paper = { url, journal }; set in the admin portal.
+function supportingPaper(s) {
+  const p = (s && s.supporting_paper) || {};
+  return /^https?:\/\//i.test(p.url || '') ? { url: p.url, journal: String(p.journal || '').trim() } : null;
+}
+function sourceLinksHtml(c) {
+  const link = (url, text) => `<a class="card-source-link" href="${escHtml(url)}" target="_blank" rel="noopener">↗ ${escHtml(text)}</a>`;
+  const p = c.supporting_paper;
+  if (!p) return c.source_url ? link(c.source_url, 'Read paper') : '';
+  const first = c.source_url && c.source_url !== p.url ? link(c.source_url, c.is_fda ? 'FDA approval' : 'Source') : '';
+  return first + link(p.url, p.journal ? `Read paper (${p.journal})` : 'Read paper');
+}
+function isFdaCard(s, url) {
+  return s.conference_source === 'FDA' || s.qualifying_signal === 'FDA' || /^FDA\b/i.test(s.journal || (s.sources && s.sources[0] && s.sources[0].journal) || '') || /^https?:\/\/([^/]+\.)?fda\.gov(\/|$)/i.test(url || '');
+}
+
 function getMondayOfThisWeek(d = new Date()) {
   const day = d.getDay();
   const diff = d.getDate() - day + (day === 0 ? -6 : 1);
@@ -1008,8 +1025,8 @@ function renderCard(c, tier) {
         <div style="display:flex;align-items:center;gap:14px;">
           ${likeHtml}
           ${teaserHtml}
-          <button type="button" class="cs-share-btn" data-share-id="${escHtml(c.id)}" data-share-title="${escHtml(c.title||'')}" data-share-sowhat="${escHtml(c.one_liner||'')}" data-share-paper="${escHtml(c.source_url||'')}" title="Share with a colleague"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share</button>
-          ${c.source_url ? `<a class="card-source-link" href="${escHtml(c.source_url)}" target="_blank" rel="noopener">↗ Read paper</a>` : ''}
+          <button type="button" class="cs-share-btn" data-share-id="${escHtml(c.id)}" data-share-title="${escHtml(c.title||'')}" data-share-sowhat="${escHtml(c.one_liner||'')}" data-share-paper="${escHtml((c.supporting_paper && c.supporting_paper.url) || c.source_url || '')}" title="Share with a colleague"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share</button>
+          ${sourceLinksHtml(c)}
           <span class="card-signal">${TIER_SIGNAL[tier]}</span>
         </div>
       </div>
@@ -2009,6 +2026,8 @@ async function loadLiveDigest(weekOffset = 0) {
       source_url: s.sources?.[0]?.url
         || (s.trial?.doi ? `https://doi.org/${s.trial.doi}` : '')
         || (s.sources?.[0]?.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${s.sources[0].pmid}/` : ''),
+      supporting_paper: supportingPaper(s),
+      is_fda: isFdaCard(s, src0.url),
     };
   });
 }

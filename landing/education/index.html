@@ -370,6 +370,11 @@ function mapRow(row) {
   const doi = clean((s.trial || {}).doi) || clean(src0.doi);
   const paper = safeUrl(src0.url) || (doi ? 'https://doi.org/' + doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '') : '') || (pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + encodeURIComponent(pmid) + '/' : '');
   const pubmed = pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + encodeURIComponent(pmid) + '/' : '';
+  // An FDA approval card can carry the paper behind it (set in the admin portal).
+  const support = safeUrl((s.supporting_paper || {}).url) || '';
+  const supportText = support ? 'Read paper' + (clean(s.supporting_paper.journal) ? ' (' + clean(s.supporting_paper.journal) + ')' : '') : '';
+  const paperText = !support ? 'Read paper'
+    : (s.conference_source === 'FDA' || s.qualifying_signal === 'FDA' || /^FDA\b/i.test(s.journal || (s.sources && s.sources[0] && s.sources[0].journal) || '') || /^https?:\/\/([^\/]+\.)?fda\.gov(\/|$)/i.test(paper) ? 'FDA approval' : 'Source');
   const pubDate = s.publication_date || src0.publication_date || '';
   const sortDate = row.published_at || (pubDate && !isNaN(Date.parse(pubDate)) ? new Date(pubDate).toISOString() : null);
   const site = (row.disease_sites && row.disease_sites.code) || s.disease_site_code || '';
@@ -380,7 +385,7 @@ function mapRow(row) {
     journal: clean(s.journal || src0.journal), pubDate: clean(pubDate), sortDate,
     evidence: clean(s.evidence_strength || res.evidence_strength),
     population: clean(s.population), regimen, findings: [findings.replace(/[.;\s]+$/, ''), tox].filter(Boolean).join('. '),
-    soWhat: clean(s.carcinos_one_liner), paper, pubmed,
+    soWhat: clean(s.carcinos_one_liner), paper, pubmed, paperText, support: support === paper ? '' : support, supportText,
     meeting: meetingName(s),
   };
 }
@@ -672,7 +677,8 @@ function cardNode(c, idx) {
               { width: '*', text, fontSize: 8.6, lineHeight: 1.25, color: '#2a2a2a' }],
     columnGap: 8, margin: [0, 3, 0, 0] } : null;
   const links = [];
-  if (c.paper) links.push({ text: 'Read paper', link: c.paper, color: G, bold: true });
+  if (c.paper) links.push({ text: c.paperText, link: c.paper, color: G, bold: true });
+  if (c.support) { if (links.length) links.push({ text: '   ·   ', color: '#9a9a9a' }); links.push({ text: c.supportText, link: c.support, color: G, bold: true }); }
   if (c.pubmed && c.pubmed !== c.paper) links.push({ text: '   ·   ', color: '#9a9a9a' }, { text: 'PubMed', link: c.pubmed, color: G, bold: true });
 
   const meta = [c.siteLabel, c.journal, c.pubDate || fmtDay(new Date(c.sortDate)), c.evidence ? 'Evidence ' + c.evidence : ''].filter(Boolean).join('  ·  ');
@@ -794,7 +800,8 @@ function buildHtml() {
     if (g.name) h += '<tr><td style="padding:18px 0 6px;font-size:16px;font-weight:bold;color:#111111">' + esc(g.name) + '</td></tr>';
     g.items.forEach(c => {
       const field = (l, t) => t ? '<div style="font-size:13px;line-height:1.45;margin-top:5px"><b style="color:' + G + '">' + l + ':</b> ' + esc(t) + '</div>' : '';
-      const links = [c.paper ? '<a href="' + esc(c.paper) + '" style="color:' + G + ';font-weight:bold">Read paper</a>' : '',
+      const links = [c.paper ? '<a href="' + esc(c.paper) + '" style="color:' + G + ';font-weight:bold">' + esc(c.paperText) + '</a>' : '',
+        c.support ? '<a href="' + esc(c.support) + '" style="color:' + G + ';font-weight:bold">' + esc(c.supportText) + '</a>' : '',
         c.pubmed && c.pubmed !== c.paper ? '<a href="' + esc(c.pubmed) + '" style="color:' + G + ';font-weight:bold">PubMed</a>' : ''].filter(Boolean).join(' &nbsp;·&nbsp; ');
       h += '<tr><td style="padding:0 0 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e2e2;border-radius:8px"><tr><td style="padding:12px 14px">' +
         '<div style="font-size:11px;color:#6b6b6b"><span style="background:' + (c.tier === 'A' ? G : '#ffffff') + ';color:' + (c.tier === 'A' ? '#fff' : G) + ';border:1px solid ' + G + ';font-weight:bold;font-size:10px;padding:1px 6px;border-radius:3px">' +

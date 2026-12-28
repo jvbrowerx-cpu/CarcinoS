@@ -753,6 +753,8 @@ async function loadArchive() {
       p_value_or_ci: kr.p_value_or_ci || '',
       toxicity_qol_signal: kr.toxicity_qol_signal || '',
       source_url: src0.url || (src0.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${src0.pmid}/` : ''),
+      supporting_paper: supportingPaper(s),
+      is_fda: isFdaCard(s, src0.url),
       meeting: meetingName(s),
     };
   });
@@ -913,8 +915,8 @@ function renderCard(c) {
           ${c.evidence_strength ? `<span class="tag ${evidenceClass}">Evidence ${escHtml(c.evidence_strength)}</span>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:14px;">
-          <button type="button" class="cs-share-btn" data-share-id="${escHtml(c.id)}" data-share-title="${escHtml(c.title||'')}" data-share-sowhat="${escHtml(c.one_liner||'')}" data-share-paper="${escHtml(c.source_url||'')}" title="Share with a colleague"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share</button>
-          ${c.source_url ? `<a class="card-source-link" href="${escHtml(c.source_url)}" target="_blank" rel="noopener">↗ Read paper</a>` : ''}
+          <button type="button" class="cs-share-btn" data-share-id="${escHtml(c.id)}" data-share-title="${escHtml(c.title||'')}" data-share-sowhat="${escHtml(c.one_liner||'')}" data-share-paper="${escHtml((c.supporting_paper && c.supporting_paper.url) || c.source_url || '')}" title="Share with a colleague"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share</button>
+          ${sourceLinksHtml(c)}
         </div>
       </div>
     </div>
@@ -1013,6 +1015,23 @@ const script = document.createElement('script');
 script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 script.onload = () => init();
 document.head.appendChild(script);
+
+// ── Supporting paper: an FDA approval card can carry the paper behind it. ──
+// Stored in summary_json.supporting_paper = { url, journal }; set in the admin portal.
+function supportingPaper(s) {
+  const p = (s && s.supporting_paper) || {};
+  return /^https?:\/\//i.test(p.url || '') ? { url: p.url, journal: String(p.journal || '').trim() } : null;
+}
+function sourceLinksHtml(c) {
+  const link = (url, text) => `<a class="card-source-link" href="${escHtml(url)}" target="_blank" rel="noopener">↗ ${escHtml(text)}</a>`;
+  const p = c.supporting_paper;
+  if (!p) return c.source_url ? link(c.source_url, 'Read paper') : '';
+  const first = c.source_url && c.source_url !== p.url ? link(c.source_url, c.is_fda ? 'FDA approval' : 'Source') : '';
+  return first + link(p.url, p.journal ? `Read paper (${p.journal})` : 'Read paper');
+}
+function isFdaCard(s, url) {
+  return s.conference_source === 'FDA' || s.qualifying_signal === 'FDA' || /^FDA\b/i.test(s.journal || (s.sources && s.sources[0] && s.sources[0].journal) || '') || /^https?:\/\/([^/]+\.)?fda\.gov(\/|$)/i.test(url || '');
+}
 
 // ── Care Team section (rows from summary_json.care_team_rows) ──────────────
 // Collapsed by default. Built only from the trial publication and FDA labeling.

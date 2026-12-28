@@ -1204,6 +1204,7 @@ async function loadDashboard() {
             || (s.sources?.[0]?.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${s.sources[0].pmid}/` : '');
         })(),
         doi: s.trial?.doi || s.sources?.[0]?.doi || '',
+        supporting_paper: s.supporting_paper || null,
         is_manual: s.is_manually_added || false,
         qualifying_signal: s.qualifying_signal || '',
         site_auto_corrected: s.site_auto_corrected || false,
@@ -1855,7 +1856,10 @@ function renderCard(c) {
   const manualChip = c.is_manual ? `<span class="status-chip chip-manual">MANUAL</span>` : '';
   const sourceUrl = c.source_url || (c.doi ? (c.doi.startsWith('http') ? c.doi : `https://doi.org/${c.doi}`) : '');
   const sourceLink = sourceUrl
-    ? `<a class="source-link" href="${escHtml(sourceUrl)}" target="_blank" rel="noopener">↗ Read paper</a>`
+    ? `<a class="source-link" href="${escHtml(sourceUrl)}" target="_blank" rel="noopener">↗ ${c.supporting_paper ? (isFdaCandidate(c) ? 'FDA approval' : 'Source') : 'Read paper'}</a>`
+    : '';
+  const supportLink = c.supporting_paper
+    ? `<a class="source-link" href="${escHtml(c.supporting_paper.url)}" target="_blank" rel="noopener">↗ Read paper${c.supporting_paper.journal ? ` (${escHtml(c.supporting_paper.journal)})` : ''}</a>`
     : '';
   const isLivingGuideline = (c.title || '').toLowerCase().includes('living guideline');
   const ascoBodies = ['asco', 'esmo', 'nccn', 'astro', 'ash'];
@@ -1894,6 +1898,7 @@ function renderCard(c) {
             ${statusChip}
             ${manualChip}
             ${sourceLink}
+            ${supportLink}
             ${guidelineLink}
             ${!c.grounded ? `<span class="status-chip" style="background:rgba(255,180,0,0.15);border-color:rgba(255,180,0,0.4);color:#ffb400;" title="AI quotes could not be verified in abstract — review carefully">⚠ Verify abstract</span>` : ''}
           </div>
@@ -2013,6 +2018,7 @@ function renderCard(c) {
             value="${escHtml(c.source_url || (c.doi ? (c.doi.startsWith('http') ? c.doi : `https://doi.org/${c.doi}`) : '') || '')}"
             placeholder="https://doi.org/10.xxxx/… or https://…" />
         </div>
+        ${supportingPaperEditor(c)}
         <div class="edit-row">
           <div class="edit-label">Editor notes (internal)</div>
           <input class="edit-input" type="text" id="editnotes-${c.id}"
@@ -2097,6 +2103,60 @@ function bindEvents() {
   });
 }
 
+// ─────────────────────────────────────────────
+// SUPPORTING PAPER — one card for an FDA approval and the paper behind it.
+// Saved in summary_json.supporting_paper = { url, journal }. The site, the
+// email and Education Builder then show both links on the one card.
+// ─────────────────────────────────────────────
+function isFdaCandidate(c) {
+  const s = c._summary_json || {};
+  return s.conference_source === 'FDA' || s.qualifying_signal === 'FDA' || c.qualifying_signal === 'FDA' || /^FDA\b/i.test(c.journal || '')
+    || /^https?:\/\/([^/]+\.)?fda\.gov(\/|$)/i.test(c.source_url || '');
+}
+function shortJournal(name) {
+  const n = String(name || '').trim();
+  const known = [[/new england journal of medicine|^n engl j med/i, 'NEJM'], [/^(journal of clinical oncology|j clin oncol)\b(?!.*:)/i, 'JCO'],
+    [/^(the )?lancet\.? oncol/i, 'Lancet Oncology'], [/^(the )?lancet( \(london.*)?$/i, 'Lancet'], [/^jama oncol/i, 'JAMA Oncology'],
+    [/^(annals of oncology|ann oncol)/i, 'Annals of Oncology']];
+  const hit = known.find(([re]) => re.test(n));
+  return hit ? hit[1] : n;
+}
+// Accepts a full link, a bare DOI ("10.1056/…") or "doi.org/…". Returns null if it is none of these.
+function paperUrl(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  if (/^https?:\/\/\S+$/i.test(t)) return t;
+  const doi = t.replace(/^doi:\s*/i, '').replace(/^(dx\.)?doi\.org\//i, '');
+  return /^10\.\d{4,9}\/\S+$/.test(doi) ? `https://doi.org/${doi}` : null;
+}
+function supportingPaperEditor(c) {
+  const sp = c.supporting_paper || {};
+  if (!isFdaCandidate(c) && !sp.url) return '';
+  const papers = candidates.filter(x => x.id !== c.id && x.source_url && !isFdaCandidate(x));
+  const opt = x => `<option value="${escHtml(x.id)}">${escHtml([shortJournal(x.journal), x.title].filter(Boolean).join(': ').slice(0, 130))}</option>`;
+  const same = papers.filter(x => x.disease_site_code === c.disease_site_code);
+  const other = papers.filter(x => x.disease_site_code !== c.disease_site_code);
+  return `
+        <div class="edit-row">
+          <div class="edit-label">Supporting paper <span style="color:var(--grey-dim);font-weight:400;">(optional: adds a second "Read paper" link to this card)</span></div>
+          <select class="edit-input" id="editsupportpick-${c.id}" onchange="pickSupportingPaper('${c.id}')" style="margin-bottom:6px;">
+            <option value="">Choose a paper from the queue, or paste a link below</option>
+            ${same.length ? `<optgroup label="Same disease site">${same.map(opt).join('')}</optgroup>` : ''}
+            ${other.length ? `<optgroup label="Other sites">${other.map(opt).join('')}</optgroup>` : ''}
+          </select>
+          <input class="edit-input" type="text" id="editsupporturl-${c.id}" style="margin-bottom:6px;"
+            value="${escHtml(sp.url || '')}" placeholder="DOI or link to the paper" />
+          <input class="edit-input" type="text" id="editsupportjournal-${c.id}"
+            value="${escHtml(sp.journal || '')}" placeholder="Journal, as it should read in the link (e.g. NEJM)" />
+        </div>`;
+}
+function pickSupportingPaper(id) {
+  const p = candidates.find(x => x.id === document.getElementById(`editsupportpick-${id}`).value);
+  if (!p) return;
+  document.getElementById(`editsupporturl-${id}`).value = p.source_url || '';
+  document.getElementById(`editsupportjournal-${id}`).value = shortJournal(p.journal);
+}
+
 function handleCardAction(e) {
   const id = e.currentTarget.dataset.id;
   const action = e.currentTarget.dataset.action;
@@ -2137,13 +2197,27 @@ function handleCardAction(e) {
     const sourceUrl = document.getElementById(`editsource-${id}`).value.trim();
     const keyFindings = document.getElementById(`editfindings-${id}`).value.trim();
     const cand = candidates.find(x => x.id === id);
+    // Supporting paper (the boxes only exist on FDA cards)
+    const spBox = document.getElementById(`editsupporturl-${id}`);
+    let spUpdate = {};
+    let spPicked = null;
+    if (spBox) {
+      const url = paperUrl(spBox.value);
+      if (url === null) { alert('The supporting paper needs a full link (https://…) or a DOI (10.xxxx/…).'); return; }
+      spUpdate = { supporting_paper: url ? { url, journal: document.getElementById(`editsupportjournal-${id}`).value.trim() } : null };
+      const pick = candidates.find(x => x.id === document.getElementById(`editsupportpick-${id}`).value);
+      if (url && pick && pick.source_url === url && !['REJECTED', 'PUBLISHED'].includes(pick.status)) spPicked = pick;
+    }
     const careTeamRows = cand ? ctRowsFromEditor(cand, id) : [];
     const ctWarn = [];
     careTeamRows.forEach(r => careTeamWarnings(r.text, r.field).forEach(w => ctWarn.push(`${r.label}: ${w}`)));
     const btn = e.currentTarget;
     btn.textContent = 'Saving…'; btn.disabled = true;
-    updateCandidateEdit(id, { carcinos_one_liner: oneLiner, tier, disease_site_code: diseaseSiteCode, audience, editor_notes: notes, population, regimen_description: regimenDescription, source_url: sourceUrl, key_findings: keyFindings, care_team_rows: careTeamRows })
-      .then(() => {
+    updateCandidateEdit(id, { carcinos_one_liner: oneLiner, tier, disease_site_code: diseaseSiteCode, audience, editor_notes: notes, population, regimen_description: regimenDescription, source_url: sourceUrl, key_findings: keyFindings, care_team_rows: careTeamRows, ...spUpdate })
+      .then(async () => {
+        if (spPicked && confirm(`The paper is now linked on the FDA card.\n\nReject its separate card so it doesn't go out twice?\n\n${spPicked.title}`)) {
+          await updateCandidateStatus(spPicked.id, 'rejected');
+        }
         renderDashboard();
         showToast(ctWarn.length ? `Saved — check care team wording: ${ctWarn.join('; ')}` : 'Changes saved', ctWarn.length ? '' : 'success');
       })
@@ -2237,6 +2311,7 @@ async function updateCandidateEdit(id, updates) {
   if ('population' in updates) c.population = updates.population;
   if ('regimen_description' in updates) c.regimen_description = updates.regimen_description;
   if ('source_url' in updates) c.source_url = updates.source_url;
+  if ('supporting_paper' in updates) c.supporting_paper = updates.supporting_paper;
   if ('key_findings' in updates) {
     c.effect_size = updates.key_findings;
     c.p_value_or_ci = '';
@@ -2271,6 +2346,10 @@ async function updateCandidateEdit(id, updates) {
     }
     if ('population' in updates) merged_summary.population = updates.population;
     if ('regimen_description' in updates) merged_summary.regimen_description = updates.regimen_description;
+    if ('supporting_paper' in updates) {
+      if (updates.supporting_paper) merged_summary.supporting_paper = updates.supporting_paper;
+      else delete merged_summary.supporting_paper;
+    }
     if ('source_url' in updates && merged_summary.sources?.[0]) {
       merged_summary.sources[0].url = updates.source_url;
     }

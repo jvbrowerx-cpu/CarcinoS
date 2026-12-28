@@ -58,7 +58,7 @@ export default async (request, context) => {
     // Only the fields the page shows; "<" escaped so the JSON can't close the script tag.
     const card = {
       id: row.id, tier: row.tier, title: row.title,
-      summary_json: { carcinos_one_liner: s.carcinos_one_liner || "", disease_site_code: s.disease_site_code || "", sources: (s.sources || []).slice(0, 1) },
+      summary_json: { carcinos_one_liner: s.carcinos_one_liner || "", disease_site_code: s.disease_site_code || "", sources: (s.sources || []).slice(0, 1), supporting_paper: s.supporting_paper || null, is_fda: s.conference_source === "FDA" || s.qualifying_signal === "FDA" },
     };
     const data = `<script>window.__CARD__=${JSON.stringify(card).replace(/</g, "\\u003c")};</script>`;
 

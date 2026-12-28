@@ -135,6 +135,11 @@
     var src = Array.isArray(s.sources) && s.sources[0] ? s.sources[0] : {};
     var url = src.url || (src.pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + src.pmid + '/' : '');
     if (!/^https:\/\//i.test(url)) url = '';
+    // An FDA approval card can carry the paper behind it (set in the admin portal).
+    var sp = s.supporting_paper || {};
+    var spUrl = /^https?:\/\//i.test(sp.url || '') ? sp.url : '';
+    var isFda = s.is_fda || s.conference_source === 'FDA' || s.qualifying_signal === 'FDA' || /^FDA\b/i.test(s.journal || (s.sources && s.sources[0] && s.sources[0].journal) || '') || /^https:\/\/([^\/]+\.)?fda\.gov(\/|$)/i.test(url);
+    function read(u, text) { return '<a class="read" style="margin-right:18px" href="' + esc(u) + '" target="_blank" rel="noopener">↗ ' + esc(text) + '</a>'; }
     var tier = TIER[row.tier] || TIER.A;
     var site = SITE[s.disease_site_code] || '';
     var soWhat = plain(s.carcinos_one_liner).replace(/^\*\*?so what[^:]*:\*?\*?\s*/i, '');
@@ -144,7 +149,9 @@
       '<h1 class="paper-title">' + esc(plain(row.title)) + '</h1>' +
       (soWhat ? '<p class="sowhat"><strong>So what:</strong> ' + esc(soWhat) + '</p>' : '') +
       '<div id="xt"></div>' +
-      (url ? '<a class="read" href="' + esc(url) + '" target="_blank" rel="noopener">↗ Read paper</a>' : '');
+      (spUrl
+        ? (url && url !== spUrl ? read(url, isFda ? 'FDA approval' : 'Source') : '') + read(spUrl, sp.journal ? 'Read paper (' + sp.journal + ')' : 'Read paper')
+        : (url ? read(url, 'Read paper') : ''));
     loadExpert(row.id || id);
   }
   // Contributing expert commentary, if the editor added one (extra; never blocks the page).

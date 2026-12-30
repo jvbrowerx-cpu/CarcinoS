@@ -1090,6 +1090,15 @@ function renderDigest(alerts) {
 function renderGatedDigest(alerts, pi, inc, hor) {
   // Choose up to 3 preview cards (1 per tier when possible)
   const previewIds = new Set();
+  // A reader arriving from the ACRO newsletter always gets the card they tapped, in
+  // place of the usual preview card from that tier. Everything else stays gated.
+  const acroCard = ACRO_CARD_ID && alerts.find(a => a.id === ACRO_CARD_ID);
+  if (acroCard) {
+    const first = list => [acroCard, ...list.filter(a => a !== acroCard)];
+    if (acroCard.tier === 'A') pi = first(pi);
+    if (acroCard.tier === 'B') inc = first(inc);
+    if (acroCard.tier === 'C') hor = first(hor);
+  }
   if (pi[0])  previewIds.add(pi[0].id);
   if (inc[0]) previewIds.add(inc[0].id);
   if (hor[0]) previewIds.add(hor[0].id);
@@ -2037,6 +2046,35 @@ async function loadLiveDigest(weekOffset = 0) {
 // ─────────────────────────────────────────────
 let weekOffset = 0;
 
+// ACRO newsletter "View on CarcinoS" links:
+//   /this-week/?utm_source=acro&utm_medium=newsletter#card-<id>
+// open straight on that card, whichever week it was published, without logging in.
+// Any other link leaves ACRO_CARD_ID empty and the page behaves as usual.
+const ACRO_CARD_ID = (() => {
+  const src = (new URLSearchParams(window.location.search).get('utm_source') || '').toLowerCase();
+  const m = /^#card-([0-9a-f-]{36})$/i.exec(window.location.hash);
+  return src === 'acro' && m ? m[1].toLowerCase() : '';
+})();
+if (ACRO_CARD_ID) {
+  // Remember the source, so a later sign-up is credited to ACRO.
+  const s = document.createElement('script');
+  s.src = '/carcinos-source.js';
+  document.head.appendChild(s);
+}
+async function goToAcroCardWeek() {
+  if (!ACRO_CARD_ID) return;
+  try {
+    const { data } = await sbClient.from('alerts').select('published_at')
+      .eq('id', ACRO_CARD_ID).in('status', ['PUBLISHED', 'CORRECTED']).limit(1);
+    if (!data || !data[0] || !data[0].published_at) return;
+    const pub = new Date(data[0].published_at);
+    let o = 0;
+    while (pub < getWeekMonday(o) && o > -520) o -= 1;
+    weekOffset = o;
+    updateWeekBadge();
+  } catch (_) { /* fall back to this week */ }
+}
+
 function getWeekMonday(offset) {
   const base = getMondayOfThisWeek();
   const d = new Date(base);
@@ -2164,6 +2202,7 @@ async function start() {
         }
       });
 
+      await goToAcroCardWeek();
       loadAndRender();
       _initialRenderDone = true;
     } else {

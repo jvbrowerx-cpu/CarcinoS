@@ -59,6 +59,9 @@
   if (id) {
     // New emails: one short line + the CarcinoS link (chat apps draw the picture card).
     link = 'https://carcino-s.com/s/?c=' + id;
+    // Shared from the ACRO newsletter: keep that on the link, so the page the colleague
+    // opens says "Featured in ACRO RadOnc Weekly" and a sign-up is credited to ACRO.
+    if (String(p.get('utm_source') || '').toLowerCase() === 'acro') link += '&utm_source=acro&utm_medium=text';
     text = 'Worth a look on CarcinoS';
     var img = document.getElementById('pimg');
     img.onerror = function () { img.onerror = null; img.src = '/og-default-share.png'; };

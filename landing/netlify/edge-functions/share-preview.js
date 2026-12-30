@@ -40,7 +40,9 @@ export default async (request, context) => {
     const title = plain(row.title) || "An oncology paper";
     const soWhat = plain(s.carcinos_one_liner).replace(/^\*\*?so what[^:]*:\*?\*?\s*/i, "");
     const image = imgRes && imgRes.ok ? imgUrl : `${url.origin}/og-default-share.png`;
-    const pageUrl = `${url.origin}/s/?c=${id}`;
+    // Links shared from the ACRO newsletter keep their tag, so the page still says so.
+    const acro = (url.searchParams.get("utm_source") || "").toLowerCase() === "acro";
+    const pageUrl = `${url.origin}/s/?c=${id}` + (acro ? "&utm_source=acro&utm_medium=text" : "");
 
     const og = `
 <title>${esc(clip(title, 120))} · CarcinoS</title>

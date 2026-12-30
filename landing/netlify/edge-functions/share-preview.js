@@ -40,7 +40,8 @@ export default async (request, context) => {
     const title = plain(row.title) || "An oncology paper";
     const soWhat = plain(s.carcinos_one_liner).replace(/^\*\*?so what[^:]*:\*?\*?\s*/i, "");
     const image = imgRes && imgRes.ok ? imgUrl : `${url.origin}/og-default-share.png`;
-    // Links shared from the ACRO newsletter keep their tag, so the page still says so.
+    // Links shared from the ACRO newsletter keep their tag, so the page still says so, and
+    // the line under the picture in Messages says it too (the picture shows the paper title).
     const acro = (url.searchParams.get("utm_source") || "").toLowerCase() === "acro";
     const pageUrl = `${url.origin}/s/?c=${id}` + (acro ? "&utm_source=acro&utm_medium=text" : "");
 
@@ -50,7 +51,7 @@ export default async (request, context) => {
 <meta property="og:site_name" content="CarcinoS">
 <meta property="og:type" content="article">
 <meta property="og:url" content="${esc(pageUrl)}">
-<meta property="og:title" content="${esc(clip(title, 120))}">
+<meta property="og:title" content="${esc(acro ? "Featured in ACRO RadOnc Weekly" : clip(title, 120))}">
 <meta property="og:description" content="${esc(clip(soWhat || "Physician-reviewed oncology updates, shared by a colleague.", 200))}">
 <meta property="og:image" content="${esc(image)}">
 <meta property="og:image:width" content="1200">

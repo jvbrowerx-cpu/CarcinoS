@@ -86,7 +86,7 @@
       <div class="logomark">C<b>S</b></div>
       <div>
         <div class="brand-name">Carcino<b>S</b></div>
-        <div class="brand-sub">A colleague shared this with you</div>
+        <div class="brand-sub" id="brandSub">A colleague shared this with you</div>
       </div>
     </a>
 
@@ -126,6 +126,15 @@
   var TIER = { A: ['Practice Impacting', '■■■'], B: ['Incremental', '■■'], C: ['Horizon', '■'] };
   var box = document.getElementById('paper');
   var id = (new URLSearchParams(location.search).get('c') || '').toLowerCase();
+
+  // Opened from the ACRO newsletter's "View on CarcinoS" link (tagged utm_source=acro):
+  // say so, and credit any sign-up to ACRO. Links texted between colleagues carry no
+  // such tag, so they keep the usual wording and tracking.
+  var fromAcro = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase() === 'acro';
+  if (fromAcro) {
+    document.getElementById('brandSub').textContent = 'Featured in ACRO RadOnc Weekly';
+    document.getElementById('cta').href = '/?signup=true&utm_source=acro&utm_medium=newsletter';
+  }
 
   function esc(s) { return String(s || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function plain(s) { var d = document.createElement('div'); d.innerHTML = String(s || ''); return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
@@ -189,7 +198,8 @@
   } else { missing(); }
 
   // Count, anonymously, that a shared text link was opened (no names, no message text).
-  try {
+  // Newsletter visits are not text opens; carcinos-pageview.js counts those as ACRO.
+  if (!fromAcro) try {
     fetch(SB + '/rest/v1/rpc/record_link_open', {
       method: 'POST', keepalive: true,
       headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },

@@ -2001,6 +2001,19 @@
       .tk-av img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid #fff;margin-left:-8px}
       .tk-av img:first-child{margin-left:0}
       .tk .short{display:none}
+      /* 2026 wrap video: first item in the bar + pop-up player. Hides itself after Jan 31, 2027. */
+      .tk-wrap{display:inline-flex;align-items:center;gap:9px;background:#0b0f0c;color:#fff;border:0;border-radius:20px;padding:7px 15px 7px 8px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+      .tk-wrap i{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#fff}
+      .tk-wrap i::after{content:'';border-left:8px solid #0b0f0c;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+      .tk-wrap:hover{background:#1d2a21}
+      .tk-wrap:focus-visible{outline:2px solid #fff;outline-offset:2px}
+      .tk [hidden]{display:none!important}
+      #wrapVideo{border:0;padding:0;margin:auto;background:transparent;overflow:visible;width:min(92vw,calc((100vh - 110px)*.5625));width:min(92vw,calc((100dvh - 110px)*.5625));max-width:none;max-height:none}
+      #wrapVideo::backdrop{background:rgba(0,0,0,.86)}
+      #wrapVideo video{display:block;width:100%;aspect-ratio:9/16;border-radius:14px;background:#060609}
+      #wrapVideo button{position:absolute;right:0;top:-46px;height:38px;padding:0 14px;border-radius:19px;border:1px solid rgba(255,255,255,.5);background:#0b0f0c;color:#fff;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+      @media (max-width:1500px){.tk .long{display:none} .tk .short{display:inline}}
+      @media (max-width:960px){.tk{gap:8px 12px;font-size:14px}}
       @media (max-width:800px){
         .hero{padding-top:166px!important}
         .tk{font-size:13px;gap:8px 12px;padding:6px 12px}
@@ -2008,13 +2021,52 @@
         .tk-sep{display:none}
         .tk-logo{height:28px} .tk-logo img{height:22px}
         .tk-av img{width:22px;height:22px}
+        .tk-wrap{padding:5px 13px 5px 6px}
+        /* While the wrap is showing: video + experts on one line, ACRO on the next. */
+        .tk.has-wrap .tk-av{display:none} .tk.has-wrap .tk-acro{order:3}
       }
     </style>
     <div class="tk" role="region" aria-label="CarcinoS news">
+      <button type="button" class="tk-wrap" id="wrapOpen" hidden><i aria-hidden="true"></i>Watch our 2026 wrap</button>
+      <span class="tk-sep" id="wrapSep" hidden>&#9670;</span>
       <span class="tk-acro"><span class="tk-logo"><img src="/partners/acro-logo.png" alt="ACRO" width="22" height="26"></span><span class="long"><b>CarcinoS is now partnered with ACRO</b> to provide the weekly education updates in ACRO&rsquo;s revamped <i>RadOnc Weekly</i></span><span class="short"><b>Now partnered with ACRO</b> for <i>RadOnc Weekly</i></span></span>
       <span class="tk-sep">&#9670;</span>
       <a class="tk-exp" href="/about/#experts"><span class="tk-av"><img src="/experts/witek.jpg" alt="" width="26" height="26"><img src="/experts/amini.jpg" alt="" width="26" height="26"><img src="/experts/wojcieszynski.jpg" alt="" width="26" height="26"><img src="/experts/decesaris.jpg" alt="" width="26" height="26"><img src="/experts/freese.jpg" alt="" width="26" height="26"><img src="/experts/lester-coll.jpg" alt="" width="26" height="26"></span><span>Meet our experts &rarr;</span></a>
     </div>
+    <dialog id="wrapVideo" aria-label="CarcinoS 2026 wrap video">
+      <button type="button" id="wrapClose">Close</button>
+      <video controls playsinline preload="none" poster="/video/carcinos-2026-wrap.jpg"></video>
+    </dialog>
+    <script>
+    (function () {
+      var bar = document.querySelector('.tk');
+      var open = document.getElementById('wrapOpen'), dlg = document.getElementById('wrapVideo'), vid = dlg.querySelector('video');
+      // Shown through January 31, 2027 (Eastern), then the bar goes back to ACRO + experts.
+      if (Date.now() < Date.UTC(2027, 1, 1, 5) && dlg.showModal) {
+        open.hidden = false; bar.classList.add('has-wrap'); document.getElementById('wrapSep').hidden = false;
+        var play = function () {
+          if (!vid.src) vid.src = '/video/carcinos-2026-wrap.mp4';   // downloaded only when someone asks for it
+          dlg.showModal();
+          var p = vid.play(); if (p && p.catch) p.catch(function () {});
+        };
+        open.addEventListener('click', play);
+        document.getElementById('wrapClose').addEventListener('click', function () { dlg.close(); });
+        dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+        dlg.addEventListener('close', function () { vid.pause(); });
+        if (/[?&]wrap=1\b/.test(location.search)) play();   // carcino-s.com/?wrap=1 opens the video directly
+      }
+      // Keep the headline clear of the bar, however many lines the bar takes.
+      function fit() {
+        var h = document.querySelector('.hero'); if (!h) return;
+        h.style.removeProperty('padding-top');
+        var need = bar.offsetTop + bar.offsetHeight + 28, first = h.querySelector('h1');
+        if (!first) return;
+        var gap = first.getBoundingClientRect().top + window.pageYOffset - need;
+        if (gap < 0) h.style.setProperty('padding-top', Math.ceil(parseFloat(getComputedStyle(h).paddingTop) - gap) + 'px', 'important');
+      }
+      document.addEventListener('DOMContentLoaded', fit); window.addEventListener('load', fit); window.addEventListener('resize', fit);
+    })();
+    </script>
     <nav>
         <a class="nav-brand" href="#">
             <div class="nav-logo">C<span style="color:var(--green)">S</span></div>

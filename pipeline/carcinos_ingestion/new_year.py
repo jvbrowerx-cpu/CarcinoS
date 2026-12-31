@@ -39,6 +39,9 @@ S = "font-family:Georgia,'Times New Roman',serif;"
 WM = f'<span style="color:#fff;">Carcino</span><span style="color:{G};">S</span>'
 WMD = f'<span style="{F}font-weight:700;color:#0b130c;">Carcino</span><span style="{F}font-weight:700;color:#fff;">S</span>'
 
+THANKS = ("Special thanks to Abby Neff, MSN, RN, OCN, ROCN, our Strategic Advisor, for her ideas and outreach, "
+          "and to our contributing clinical experts.")
+
 # (title, journal and site, [(link text or "", card id), ...])
 TOP = [
     ("Multidisciplinary management of resectable stage III non-small cell lung cancer: upfront management",
@@ -113,7 +116,7 @@ def _survey(uid: str) -> str:
     return (f'<tr><td><table width="100%" cellpadding="0" cellspacing="0" style="background:#0b130c;border:1px solid {G};border-radius:12px;"><tr>'
             f'<td valign="middle" style="padding:16px 8px 16px 20px;"><p style="margin:0 0 5px;font-size:18px;line-height:1.35;font-weight:700;color:#fff;{F}">Did you find {WM} useful in 2026?</p>'
             f'<p style="margin:0;font-size:13px;line-height:1.45;color:#b9c4bb;{F}">Tap one. Two more quick questions on the next page.</p></td>'
-            f'{thumb("yes", "thumb_up.gif", "Yes")}{thumb("no", "thumb_down.gif", "Not really")}<td width="10"></td></tr></table></td></tr>')
+            f'{thumb("yes", "thumb_up.gif", "Yes")}{thumb("no", "thumb_down.gif?v=2", "Not really")}<td width="10"></td></tr></table></td></tr>')
 
 
 def _week_cards(weekly_html: str) -> str:
@@ -121,7 +124,8 @@ def _week_cards(weekly_html: str) -> str:
     m = re.search(r"<!-- ARTICLES -->(.*?)<!-- FOOTER -->", weekly_html, re.S)
     if not m or "<table" not in m.group(1):
         raise RuntimeError("Could not find this week's cards in the weekly email layout")
-    return m.group(1)
+    # No corner arrows: iPhones draw them as blue emoji.
+    return re.sub(r"&#8599;(?:&nbsp;|\s)*|(?:&nbsp;|\s)*&#8599;", "", m.group(1))
 
 
 def build_html(uid: str, unsubscribe_url: str, weekly_html: str | None = None) -> str:
@@ -134,20 +138,20 @@ def build_html(uid: str, unsubscribe_url: str, weekly_html: str | None = None) -
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{SUBJECT}</title></head>
 <body style="background-color:#060609;margin:0;padding:0;">
-<div style="display:none;max-height:0;overflow:hidden;">One quick question, the most-read papers of the fall, and our top picks of 2026.</div>
+<div style="display:none;max-height:0;overflow:hidden;">One quick question, the most-read papers, and our top picks of 2026.</div>
 <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#060609;"><tr><td align="center" style="padding:0 16px 50px;">
 <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
 <tr><td><a href="{SITE}/?utm_source=email&amp;utm_medium=newyear"><img src="{IMG}header.gif" width="600" alt="Happy New Year from CarcinoS" style="display:block;width:100%;height:auto;border:0;color:#fff;font-size:26px;"></a></td></tr>
 <tr><td align="center" style="padding:20px 10px 26px;"><p style="margin:0 0 10px;font-size:25px;line-height:1.3;color:#fff;{S}">Thank you for your early support!</p><p style="margin:0;font-size:16px;line-height:1.6;color:#c9c9d1;{F}">We'd love your feedback as we continue to grow.</p></td></tr>
 {_survey(uid)}
 {week}
-{_title("MEMBER FAVORITES", "The 5 most-read papers", "What members opened most this fall")}{top}
+{_title("MEMBER FAVORITES", "The 5 most-read papers")}{top}
 {_title("EDITOR'S CHOICE", "Our 5 top picks of 2026", "", GOLD)}{picks}
 {_title("COMING IN 2027", "Exciting things ahead")}
-<tr><td><table width="100%" cellpadding="0" cellspacing="0" style="background:#0e0e14;border:1.5px solid {G};border-radius:14px;"><tr><td width="96" valign="middle" style="padding:22px 0 22px 22px;"><img src="{SITE}/partners/acro-logo.png" width="76" alt="ACRO" style="display:block;width:76px;height:auto;border:7px solid #fff;border-radius:8px;background:#fff;"></td><td valign="middle" style="padding:22px 22px 22px 20px;"><p style="margin:0 0 8px;font-size:18px;font-weight:700;color:#fff;{F}">The new ACRO RadOnc Weekly, powered by {WM}</p><p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">For ACRO members: two CarcinoS cards in every issue, starting this Thursday.</p><a href="https://acro.org/page/membership" style="font-size:15px;font-weight:700;{link}{F}">About ACRO membership &#8599;</a></td></tr></table></td></tr>
-<tr><td style="padding:14px 0 0;"><table width="100%" cellpadding="0" cellspacing="0" style="background:{G};border-radius:14px;"><tr><td align="center" style="padding:28px 20px 26px;"><p style="margin:0 0 6px;font-size:23px;color:#0b130c;{S}">Know someone who'd use {WMD}?</p><p style="margin:0 0 18px;font-size:15px;color:#0b130c;{F}">It's free to join.</p><a href="{SITE}/share/?invite=1" style="display:inline-block;background:#0b130c;color:#fff;font-size:18px;font-weight:700;text-decoration:none;padding:16px 34px;border-radius:12px;{F}">&#128172;&nbsp; Text a colleague</a></td></tr></table></td></tr>
-<tr><td align="center" style="padding:32px 10px 0;"><p style="margin:0 0 8px;font-size:20px;color:#fff;{S}">Get involved as we grow in 2027</p><p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">We'd love your help, whether that's reviewing evidence, outreach or new ideas.</p><a href="{SITE}/join/?utm_source=email&amp;utm_medium=newyear" style="display:inline-block;border:1.5px solid {G};font-size:15px;font-weight:700;padding:12px 24px;border-radius:10px;{link}{F}">See how to help &#8599;</a></td></tr>
-<tr><td align="center" style="padding:36px 0 0;"><p style="margin:0;font-size:15px;line-height:1.6;color:#c9c9d1;{F}"><strong style="color:#fff;">Jeff Brower, MD, PhD</strong><br>Founder, <strong>{WM}</strong></p></td></tr>
+<tr><td><table width="100%" cellpadding="0" cellspacing="0" style="background:#0e0e14;border:1.5px solid {G};border-radius:14px;"><tr><td width="96" valign="middle" style="padding:22px 0 22px 22px;"><img src="{SITE}/partners/acro-logo.png" width="76" alt="ACRO" style="display:block;width:76px;height:auto;border:7px solid #fff;border-radius:8px;background:#fff;"></td><td valign="middle" style="padding:22px 22px 22px 20px;"><p style="margin:0 0 8px;font-size:18px;font-weight:700;color:#fff;{F}">The new ACRO RadOnc Weekly, powered by {WM}</p><p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">For ACRO members: two CarcinoS cards in every issue, starting this Thursday.</p><a href="https://acro.org/page/membership" style="font-size:15px;font-weight:700;{link}{F}">About ACRO membership</a></td></tr></table></td></tr>
+<tr><td style="padding:14px 0 0;"><table width="100%" cellpadding="0" cellspacing="0" style="background:{G};border-radius:14px;"><tr><td align="center" style="padding:28px 20px 26px;"><p style="margin:0 0 6px;font-size:23px;color:#0b130c;{S}">Know someone who'd use {WMD}?</p><p style="margin:0 0 18px;font-size:15px;color:#0b130c;{F}">It's free to join.</p><a href="{SITE}/share/?invite=1" style="display:inline-block;background:#0b130c;color:#fff;font-size:18px;font-weight:700;text-decoration:none;padding:16px 34px;border-radius:12px;{F}">&#128172;&nbsp; Invite a colleague via text</a></td></tr></table></td></tr>
+<tr><td align="center" style="padding:32px 10px 0;"><p style="margin:0 0 8px;font-size:20px;color:#fff;{S}">Get involved as we grow in 2027</p><p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">We'd love your help, whether that's reviewing evidence, outreach or sharing new ideas.</p><a href="{SITE}/join/?utm_source=email&amp;utm_medium=newyear" style="display:inline-block;border:1.5px solid {G};font-size:15px;font-weight:700;padding:12px 24px;border-radius:10px;{link}{F}">See how to help</a></td></tr>
+<tr><td align="center" style="padding:36px 10px 0;"><p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">{THANKS}</p><p style="margin:0;font-size:15px;line-height:1.6;color:#c9c9d1;{F}"><strong style="color:#fff;">Jeff Brower, MD, PhD</strong><br>and the {WM} team</p></td></tr>
 <tr><td align="center" style="padding-top:28px;"><p style="margin:0;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);font-size:11px;line-height:1.8;color:#8d8d97;{F}">You're receiving this because you signed up for CarcinoS.<br><a href="{SITE}/settings/" style="{link}">Manage preferences</a> &nbsp;&middot;&nbsp; <a href="{_e(unsubscribe_url)}" style="{link}">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="{SITE}/disclaimer/" style="{link}">Medical Disclaimer</a> &nbsp;&middot;&nbsp; carcino-s.com</p></td></tr>
 </table></td></tr></table></body></html>"""
     # Gmail cuts off emails over about 102 KB, so drop the layout's indentation.
@@ -160,7 +164,7 @@ def build_text(uid: str, unsubscribe_url: str, weekly_text: str | None = None) -
            "(Two more quick questions on that page.)", ""]
     if weekly_text:
         out += ["NEW THIS WEEK", "", weekly_text.strip(), ""]
-    for head, items in (("THE 5 MOST-READ PAPERS (what members opened most this fall)", TOP), ("OUR 5 TOP PICKS OF 2026", PICKS)):
+    for head, items in (("THE 5 MOST-READ PAPERS", TOP), ("OUR 5 TOP PICKS OF 2026", PICKS)):
         out.append(head)
         for i, (t, m, links) in enumerate(items, 1):
             out.append(f"{i}. {t} ({m})")
@@ -168,7 +172,7 @@ def build_text(uid: str, unsubscribe_url: str, weekly_text: str | None = None) -
         out.append("")
     out += ["COMING IN 2027", "The new ACRO RadOnc Weekly, powered by CarcinoS. For ACRO members: two CarcinoS cards in every issue, starting this Thursday.",
             "https://acro.org/page/membership", "", f"Know someone who'd use CarcinoS? It's free to join: {SITE}/invite/",
-            f"Get involved: {SITE}/join/", "", "Jeff Brower, MD, PhD", "Founder, CarcinoS", "", f"Unsubscribe: {unsubscribe_url}"]
+            f"Get involved: {SITE}/join/", "", THANKS, "", "Jeff Brower, MD, PhD", "and the CarcinoS team", "", f"Unsubscribe: {unsubscribe_url}"]
     return "\n".join(out)
 
 

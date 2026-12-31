@@ -1,0 +1,66 @@
+name: New Year 2027 Email
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'What to do'
+        required: true
+        default: 'Send a test to one person'
+        type: choice
+        options:
+          - 'Send a test to one person'
+          - 'Practice run (sends nothing)'
+          - 'SEND TO EVERYONE'
+      test_email:
+        description: 'Test only: the CarcinoS member email to send it to'
+        required: false
+        default: ''
+
+concurrency:
+  group: new-year-2027-send
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          cd pipeline
+          pip install -r carcinos_ingestion/requirements.txt
+      - name: New Year email
+        env:
+          SUPABASE_URL:              ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY:            ${{ secrets.RESEND_API_KEY }}
+          CARCINOS_FROM_EMAIL:       ${{ secrets.CARCINOS_FROM_EMAIL }}
+          MODE:                      ${{ github.event.inputs.mode }}
+          TEST_EMAIL:                ${{ github.event.inputs.test_email }}
+        run: |
+          cd pipeline
+          for f in header.gif thumb_up.gif thumb_down.gif; do
+            curl -sf -o /dev/null "https://carcino-s.com/email/new-year-2027/$f" || { echo "STOPPED: $f is not on the website yet. Upload the landing folder first."; exit 1; }
+          done
+          case "$MODE" in
+            'SEND TO EVERYONE')             python -m carcinos_ingestion.new_year --send-to-everyone ;;
+            'Practice run (sends nothing)') python -m carcinos_ingestion.new_year --dry-run ;;
+            'Send a test to one person')
+              if [ -z "$TEST_EMAIL" ]; then echo "STOPPED: type your email in the test box."; exit 1; fi
+              python -m carcinos_ingestion.new_year --test-to "$TEST_EMAIL" ;;
+            *) echo "STOPPED: unknown choice"; exit 1 ;;
+          esac
+      - name: Share pictures for new website cards
+        # Same step as the weekly send. Never affects the email; a failure here is ignored.
+        if: ${{ github.event.inputs.mode == 'SEND TO EVERYONE' }}
+        continue-on-error: true
+        env:
+          SUPABASE_URL:              ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cd pipeline
+          python -m carcinos_ingestion.share_backfill --days 30

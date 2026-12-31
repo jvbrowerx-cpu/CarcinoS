@@ -2025,15 +2025,16 @@
         /* While the wrap is showing: video + experts on one line, ACRO on the next. */
         .tk.has-wrap .tk-av{display:none} .tk.has-wrap .tk-acro{order:3}
       }
+      @media(max-width:385px){.tk.has-wrap{column-gap:8px;padding-left:8px;padding-right:8px}.tk-wrap{font-size:12px;gap:6px;padding:5px 10px 5px 5px}.tk-wrap i{width:20px;height:20px}.tk.has-wrap a{font-size:12px}}
     </style>
     <div class="tk" role="region" aria-label="CarcinoS news">
-      <button type="button" class="tk-wrap" id="wrapOpen" hidden><i aria-hidden="true"></i>Watch our 2026 wrap</button>
+      <button type="button" class="tk-wrap" id="wrapOpen" hidden><i aria-hidden="true"></i>Watch our 2026 wrapped</button>
       <span class="tk-sep" id="wrapSep" hidden>&#9670;</span>
       <span class="tk-acro"><span class="tk-logo"><img src="/partners/acro-logo.png" alt="ACRO" width="22" height="26"></span><span class="long"><b>CarcinoS is now partnered with ACRO</b> to provide the weekly education updates in ACRO&rsquo;s revamped <i>RadOnc Weekly</i></span><span class="short"><b>Now partnered with ACRO</b> for <i>RadOnc Weekly</i></span></span>
       <span class="tk-sep">&#9670;</span>
       <a class="tk-exp" href="/about/#experts"><span class="tk-av"><img src="/experts/witek.jpg" alt="" width="26" height="26"><img src="/experts/amini.jpg" alt="" width="26" height="26"><img src="/experts/wojcieszynski.jpg" alt="" width="26" height="26"><img src="/experts/decesaris.jpg" alt="" width="26" height="26"><img src="/experts/freese.jpg" alt="" width="26" height="26"><img src="/experts/lester-coll.jpg" alt="" width="26" height="26"></span><span>Meet our experts &rarr;</span></a>
     </div>
-    <dialog id="wrapVideo" aria-label="CarcinoS 2026 wrap video">
+    <dialog id="wrapVideo" aria-label="CarcinoS 2026 wrapped video">
       <button type="button" id="wrapClose">Close</button>
       <video controls playsinline preload="none" poster="/video/carcinos-2026-wrap.jpg"></video>
     </dialog>

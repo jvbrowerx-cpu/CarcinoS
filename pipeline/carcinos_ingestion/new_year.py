@@ -39,9 +39,6 @@ S = "font-family:Georgia,'Times New Roman',serif;"
 WM = f'<span style="color:#fff;">Carcino</span><span style="color:{G};">S</span>'
 WMD = f'<span style="{F}font-weight:700;color:#0b130c;">Carcino</span><span style="{F}font-weight:700;color:#fff;">S</span>'
 
-THANKS = ("Special thanks to Abby Neff, MSN, RN, OCN, ROCN, our Strategic Advisor, for her ideas and outreach, "
-          "and to our contributing clinical experts.")
-
 # (title, journal and site, [(link text or "", card id), ...])
 TOP = [
     ("Multidisciplinary management of resectable stage III non-small cell lung cancer: upfront management",
@@ -151,7 +148,7 @@ def build_html(uid: str, unsubscribe_url: str, weekly_html: str | None = None) -
 <tr><td><table width="100%" cellpadding="0" cellspacing="0" style="background:#0e0e14;border:1.5px solid {G};border-radius:14px;"><tr><td width="96" valign="middle" style="padding:22px 0 22px 22px;"><img src="{SITE}/partners/acro-logo.png" width="76" alt="ACRO" style="display:block;width:76px;height:auto;border:7px solid #fff;border-radius:8px;background:#fff;"></td><td valign="middle" style="padding:22px 22px 22px 20px;"><p style="margin:0 0 8px;font-size:18px;font-weight:700;color:#fff;{F}">The new ACRO RadOnc Weekly, powered by {WM}</p><p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">For ACRO members: two CarcinoS cards in every issue, starting this Thursday.</p><a href="https://acro.org/page/membership" style="font-size:15px;font-weight:700;{link}{F}">About ACRO membership</a></td></tr></table></td></tr>
 <tr><td style="padding:14px 0 0;"><table width="100%" cellpadding="0" cellspacing="0" style="background:{G};border-radius:14px;"><tr><td align="center" style="padding:28px 20px 26px;"><p style="margin:0 0 6px;font-size:23px;color:#0b130c;{S}">Know someone who'd use {WMD}?</p><p style="margin:0 0 18px;font-size:15px;color:#0b130c;{F}">It's free to join.</p><a href="{SITE}/share/?invite=1" style="display:inline-block;background:#0b130c;color:#fff;font-size:18px;font-weight:700;text-decoration:none;padding:16px 34px;border-radius:12px;{F}">&#128172;&nbsp; Invite a colleague via text</a></td></tr></table></td></tr>
 <tr><td align="center" style="padding:32px 10px 0;"><p style="margin:0 0 8px;font-size:20px;color:#fff;{S}">Get involved as we grow in 2027</p><p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">We'd love your help, whether that's reviewing evidence, outreach or sharing new ideas.</p><a href="{SITE}/join/?utm_source=email&amp;utm_medium=newyear" style="display:inline-block;border:1.5px solid {G};font-size:15px;font-weight:700;padding:12px 24px;border-radius:10px;{link}{F}">See how to help</a></td></tr>
-<tr><td align="center" style="padding:36px 10px 0;"><p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">{THANKS}</p><p style="margin:0;font-size:15px;line-height:1.6;color:#c9c9d1;{F}"><strong style="color:#fff;">Jeff Brower, MD, PhD</strong><br>and the {WM} team</p></td></tr>
+<tr><td align="center" style="padding:36px 10px 0;"><p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#c9c9d1;{F}">A special thank you to our advisors and contributing clinical experts.</p><p style="margin:0;font-size:15px;line-height:1.6;color:#c9c9d1;{F}"><strong style="color:#fff;">Jeff Brower, MD, PhD</strong>, Founder<br>and the {WM} team</p><p style="margin:26px 0 0;"><a href="{SITE}/?wrap=1&amp;utm_source=email&amp;utm_medium=newyear" style="display:inline-block;background:#7c4dd6;color:#fff;font-size:16px;font-weight:700;line-height:1.3;text-decoration:none;padding:15px 28px;border-radius:30px;{F}">Watch our first 6 months in review</a></p></td></tr>
 <tr><td align="center" style="padding-top:28px;"><p style="margin:0;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);font-size:11px;line-height:1.8;color:#8d8d97;{F}">You're receiving this because you signed up for CarcinoS.<br><a href="{SITE}/settings/" style="{link}">Manage preferences</a> &nbsp;&middot;&nbsp; <a href="{_e(unsubscribe_url)}" style="{link}">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="{SITE}/disclaimer/" style="{link}">Medical Disclaimer</a> &nbsp;&middot;&nbsp; carcino-s.com</p></td></tr>
 </table></td></tr></table></body></html>"""
     # Gmail cuts off emails over about 102 KB, so drop the layout's indentation.
@@ -172,7 +169,8 @@ def build_text(uid: str, unsubscribe_url: str, weekly_text: str | None = None) -
         out.append("")
     out += ["COMING IN 2027", "The new ACRO RadOnc Weekly, powered by CarcinoS. For ACRO members: two CarcinoS cards in every issue, starting this Thursday.",
             "https://acro.org/page/membership", "", f"Know someone who'd use CarcinoS? It's free to join: {SITE}/invite/",
-            f"Get involved: {SITE}/join/", "", THANKS, "", "Jeff Brower, MD, PhD", "and the CarcinoS team", "", f"Unsubscribe: {unsubscribe_url}"]
+            f"Get involved: {SITE}/join/", "", "A special thank you to our advisors and contributing clinical experts.", "", "Jeff Brower, MD, PhD, Founder", "and the CarcinoS team", "",
+            f"Watch our first 6 months in review: {SITE}/?wrap=1&utm_source=email&utm_medium=newyear", "", f"Unsubscribe: {unsubscribe_url}"]
     return "\n".join(out)
 
 
@@ -243,7 +241,12 @@ def run(cfg: Config, mode: str, test_to: str | None = None) -> dict:
             return False
         kb = len(page.encode()) / 1024
         print(f"    {'with this week' if has_cards else 'New Year only'} | {kb:.0f} KB{'  (over 100 KB: Gmail may cut off the end)' if kb > 100 else ''}")
-        ok = original["send_email"](key, sender, email, ("[TEST] " if mode == "test" else "") + SUBJECT, page,
+        # Each test gets its own subject. Gmail groups same-subject emails and hides
+        # whatever repeats an earlier one, which makes a repeat test look broken.
+        subject = SUBJECT
+        if mode == "test":
+            subject += f" (test {datetime.now(ZoneInfo('America/New_York')):%b %d, %I:%M:%S %p})"
+        ok = original["send_email"](key, sender, email, subject, page,
                                     text_body=text, unsubscribe_url=unsub, dry_run=(mode == "dry"))
         if ok:
             stats["with_cards" if has_cards else "without_cards"] += 1

@@ -1,7 +1,7 @@
 """
 CarcinoS New Year 2027 email (one-time send, Tuesday January 5, 2027).
 
-Sends ONE email per member: the New Year greeting and three questions, then this
+Sends ONE email per member: the New Year greeting and one question, then this
 week's regular cards (if that member has any), then the ten papers from 2026.
 Members with no new cards get the same email without the "New this week" part.
 
@@ -66,10 +66,6 @@ PICKS = [
     ("KEYNOTE-C93: first-line pembrolizumab versus chemotherapy in mismatch repair-deficient endometrial cancer",
      "Lancet · Gynecologic", [("", "3a6128ab-6aff-4cac-8dc0-8b9fe22ae295")]),
 ]
-NEXT = [("experts", "Expert commentary on more cards"), ("podcast", "An 8-minute weekly podcast"),
-        ("careteam", "Care team notes for nurses and APPs"), ("recaps", "Quarterly recaps by disease site"),
-        ("cme", "CME credit"), ("asis", "I like it as it is")]
-
 
 def _e(s: str) -> str:
     return html.escape(s, quote=True)
@@ -79,7 +75,7 @@ def _card_url(cid: str) -> str:
     return f"{SITE}/this-week/?utm_source=email&utm_medium=newyear#card-{cid}"
 
 
-def _vote(uid: str, q: str, a: str = "") -> str:
+def _vote(uid: str, q: str, a: str) -> str:
     return f"{SITE}/feedback/?" + urlencode({"u": uid, "q": q, "a": a})
 
 
@@ -109,28 +105,15 @@ def _paper(i: int, title: str, meta: str, links: list, bg: str, arrow: str) -> s
             f'<td width="34" valign="middle" style="font-size:20px;{F}">{arr}</td></tr></table></td></tr>')
 
 
-def _chip(url: str, text: str, w: str) -> str:
-    return (f'<td width="{w}" height="38" valign="middle" align="center" style="border:1px solid #4a6b50;border-radius:9px;">'
-            f'<a href="{_e(url)}" style="display:block;padding:9px 6px;color:#fff;font-size:13px;line-height:1.3;text-decoration:none;{F}">{_e(text)}</a></td>')
-
-
 def _survey(uid: str) -> str:
-    gap = '<td width="2%" style="font-size:0;">&nbsp;</td>'
-    h = f"font-size:16px;line-height:1.35;font-weight:700;color:#fff;{F}"
-
+    """Only the first question is in the email; the other two are on the feedback page."""
     def thumb(a, img, label):
-        return (f'<td width="70" align="center" valign="middle"><a href="{_e(_vote(uid, "useful", a))}" style="display:block;text-decoration:none;color:#c9d4cb;font-size:11px;font-weight:700;white-space:nowrap;{F}">'
-                f'<img src="{IMG}{img}" width="52" height="52" alt="" style="display:block;margin:0 auto -4px;border:0;">{label}</a></td>')
-    amount = gap.join(_chip(_vote(uid, "amount", a), t, "32%") for a, t in (("little", "Too little"), ("right", "Just right"), ("much", "Too much")))
-    rows = '<tr><td height="7" colspan="3" style="font-size:0;line-height:0;"></td></tr>'.join(
-        "<tr>" + gap.join(_chip(_vote(uid, "next", a), t, "49%") for a, t in NEXT[i:i + 2]) + "</tr>" for i in range(0, len(NEXT), 2))
-    cell = 'style="padding:14px 14px 14px 18px;border-top:1px solid #26382a;"'
-    return (f'<tr><td><table width="100%" cellpadding="0" cellspacing="0" style="background:#0b130c;border:1px solid {G};border-radius:12px;">'
-            f'<tr><td style="padding:10px 12px 10px 18px;"><table width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="{h}">Did you find {WM} useful in 2026?</td>'
-            f'{thumb("yes", "thumb_up.gif", "Yes")}{thumb("no", "thumb_down.gif", "Not really")}</tr></table></td></tr>'
-            f'<tr><td {cell}><p style="margin:0 0 9px;{h}">How much do we send you?</p><table width="100%" cellpadding="0" cellspacing="0"><tr>{amount}</tr></table></td></tr>'
-            f'<tr><td {cell}><p style="margin:0 0 9px;{h}">Which would help you most in 2027?</p><table width="100%" cellpadding="0" cellspacing="0">{rows}</table>'
-            f'<p style="margin:10px 0 0;font-size:13px;{F}"><a href="{_e(_vote(uid, "other"))}" style="color:{G};font-weight:700;text-decoration:none;">Something else? Tell us &#8250;</a></p></td></tr></table></td></tr>')
+        return (f'<td width="74" align="center" valign="middle" style="padding:4px 0 14px;"><a href="{_e(_vote(uid, "useful", a))}" style="display:block;text-decoration:none;color:#c9d4cb;font-size:12px;font-weight:700;white-space:nowrap;{F}">'
+                f'<img src="{IMG}{img}" width="60" height="60" alt="" style="display:block;margin:0 auto -4px;border:0;">{label}</a></td>')
+    return (f'<tr><td><table width="100%" cellpadding="0" cellspacing="0" style="background:#0b130c;border:1px solid {G};border-radius:12px;"><tr>'
+            f'<td valign="middle" style="padding:16px 8px 16px 20px;"><p style="margin:0 0 5px;font-size:18px;line-height:1.35;font-weight:700;color:#fff;{F}">Did you find {WM} useful in 2026?</p>'
+            f'<p style="margin:0;font-size:13px;line-height:1.45;color:#b9c4bb;{F}">Tap one. Two more quick questions on the next page.</p></td>'
+            f'{thumb("yes", "thumb_up.gif", "Yes")}{thumb("no", "thumb_down.gif", "Not really")}<td width="10"></td></tr></table></td></tr>')
 
 
 def _week_cards(weekly_html: str) -> str:
@@ -151,11 +134,11 @@ def build_html(uid: str, unsubscribe_url: str, weekly_html: str | None = None) -
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{SUBJECT}</title></head>
 <body style="background-color:#060609;margin:0;padding:0;">
-<div style="display:none;max-height:0;overflow:hidden;">Three quick taps, the most-read papers of the fall, and our top picks of 2026.</div>
+<div style="display:none;max-height:0;overflow:hidden;">One quick question, the most-read papers of the fall, and our top picks of 2026.</div>
 <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#060609;"><tr><td align="center" style="padding:0 16px 50px;">
 <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
 <tr><td><a href="{SITE}/?utm_source=email&amp;utm_medium=newyear"><img src="{IMG}header.gif" width="600" alt="Happy New Year from CarcinoS" style="display:block;width:100%;height:auto;border:0;color:#fff;font-size:26px;"></a></td></tr>
-<tr><td align="center" style="padding:20px 10px 26px;"><p style="margin:0 0 10px;font-size:25px;line-height:1.3;color:#fff;{S}">Thank you for your early support!</p><p style="margin:0;font-size:16px;line-height:1.6;color:#c9c9d1;{F}">Three quick taps as we continue to grow.</p></td></tr>
+<tr><td align="center" style="padding:20px 10px 26px;"><p style="margin:0 0 10px;font-size:25px;line-height:1.3;color:#fff;{S}">Thank you for your early support!</p><p style="margin:0;font-size:16px;line-height:1.6;color:#c9c9d1;{F}">We'd love your feedback as we continue to grow.</p></td></tr>
 {_survey(uid)}
 {week}
 {_title("MEMBER FAVORITES", "The 5 most-read papers", "What members opened most this fall")}{top}
@@ -173,9 +156,8 @@ def build_html(uid: str, unsubscribe_url: str, weekly_html: str | None = None) -
 
 def build_text(uid: str, unsubscribe_url: str, weekly_text: str | None = None) -> str:
     out = ["HAPPY NEW YEAR FROM CARCINOS", "", "Thank you for your early support!", "",
-           "Three quick questions (one tap each):",
            f"Did you find CarcinoS useful in 2026?\n  Yes: {_vote(uid, 'useful', 'yes')}\n  Not really: {_vote(uid, 'useful', 'no')}",
-           f"The other two questions are on the same page.", ""]
+           "(Two more quick questions on that page.)", ""]
     if weekly_text:
         out += ["NEW THIS WEEK", "", weekly_text.strip(), ""]
     for head, items in (("THE 5 MOST-READ PAPERS (what members opened most this fall)", TOP), ("OUR 5 TOP PICKS OF 2026", PICKS)):

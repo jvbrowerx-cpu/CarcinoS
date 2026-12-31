@@ -2053,7 +2053,9 @@ let weekOffset = 0;
 const ACRO_CARD_ID = (() => {
   const src = (new URLSearchParams(window.location.search).get('utm_source') || '').toLowerCase();
   const m = /^#card-([0-9a-f-]{36})$/i.exec(window.location.hash);
-  return src === 'acro' && m ? m[1].toLowerCase() : '';
+  // The New Year email (utm_medium=newyear) links to cards from earlier weeks the same way.
+  const med = (new URLSearchParams(window.location.search).get('utm_medium') || '').toLowerCase();
+  return (src === 'acro' || med === 'newyear') && m ? m[1].toLowerCase() : '';
 })();
 if (ACRO_CARD_ID) {
   // Remember the source, so a later sign-up is credited to ACRO.

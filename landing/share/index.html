@@ -79,6 +79,15 @@
     text = (title ? 'Worth a look: ' + title : 'Worth a look') + (paper ? '\n' + paper : '') +
            '\n\nShared from CarcinoS, a free weekly oncology digest:';
   }
+  // "Text a colleague" about CarcinoS itself (no paper), from the New Year email: ?invite=1
+  if (p.get('invite') === '1' && !id) {
+    title = '';
+    link = 'https://carcino-s.com/invite/?utm_source=share&utm_medium=text';
+    text = 'I use CarcinoS to keep up with the oncology papers that matter most. It\'s free:';
+    document.querySelector('.sub').textContent = 'Share CarcinoS with a colleague';
+    document.getElementById('ptitle').textContent = 'CarcinoS: a colleague invited you';
+    document.getElementById('pimg').src = '/og-invite.png';
+  }
   if (title) document.getElementById('ptitle').textContent = title;
 
   // iPhone/iPad/Mac use "sms:&body=", Android uses "sms:?body=".

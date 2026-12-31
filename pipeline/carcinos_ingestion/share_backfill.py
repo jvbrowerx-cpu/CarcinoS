@@ -13,7 +13,8 @@ own CarcinoS picture instead of the generic one.
     python -m carcinos_ingestion.share_backfill --dry-run  # list what would be made
 
 Only adds pictures; never changes a card, never sends anything, never raises
-on a single bad card. Existing pictures are left alone.
+on a single bad card. Existing pictures are left alone, except the few that once
+showed an internal tag such as "WEB_SEARCH" (see _had_wrong_label).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 from .config import Config
-from .digest import SITE_LABEL
+from .digest import SITE_LABEL, meeting_name
 from .share_card import BUCKET, _plain, render_share_card
 
 
@@ -47,6 +48,13 @@ def _existing(sb) -> set[str]:
             break
         offset += 1000
     return have
+
+
+def _had_wrong_label(r: dict) -> bool:
+    """Cards the pipeline tagged "WEB_SEARCH" etc. once got that tag drawn on their
+    picture as if it were a meeting. Draw those again, without it."""
+    s = r.get("summary_json")
+    return isinstance(s, dict) and bool(s.get("conference_source")) and not meeting_name(s)
 
 
 def run(days: int | None = None, dry_run: bool = False) -> int:
@@ -73,8 +81,8 @@ def run(days: int | None = None, dry_run: bool = False) -> int:
         start += 1000
 
     have = _existing(sb)
-    todo = [r for r in rows if str(r.get("id")) not in have]
-    print(f"Published cards: {len(rows)} · already have a picture: {len(rows) - len(todo)} · to make: {len(todo)}")
+    todo = [r for r in rows if str(r.get("id")) not in have or _had_wrong_label(r)]
+    print(f"Published cards: {len(rows)} · picture already fine: {len(rows) - len(todo)} · to make: {len(todo)}")
 
     made = failed = 0
     for r in todo:
@@ -87,7 +95,7 @@ def run(days: int | None = None, dry_run: bool = False) -> int:
                 _plain(r.get("title") or ""),
                 r.get("tier") or "A",
                 SITE_LABEL.get(s.get("disease_site_code") or "", ""),
-                s.get("conference_source") or "",
+                meeting_name(s),
             )
             if dry_run:
                 print(f"  would make {aid}")

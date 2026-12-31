@@ -81,6 +81,21 @@ class FlatAlert:
             self.audience = ['broad_oncology', 'radiation_oncology']
 
 
+def meeting_name(s: dict) -> str:
+    """The meeting to show on a card (e.g. "SABCS 2026"), or "" if it isn't a meeting card.
+
+    summary_json.conference_source is also used inside the pipeline to note where a
+    paper was found ("WEB_SEARCH", "JOURNAL_EARLY_ACCESS", "FDA", ...). Those notes must
+    never reach readers. Same rule as meetingName() on the website: only cards the editor
+    added with the "Add Conference Abstract" form are meeting cards.
+    """
+    c = s.get("conference_source")
+    c = c.strip() if isinstance(c, str) else ""
+    if not c or c.upper() == "FDA" or s.get("is_manually_added") is not True:
+        return ""
+    return c
+
+
 def _supporting_paper(s: dict) -> Optional[dict]:
     """The editor-attached paper behind an FDA approval card, or None."""
     p = s.get("supporting_paper")
@@ -177,7 +192,7 @@ def _flatten_alert(row: dict[str, Any]) -> FlatAlert:
         tags=list(s.get("who_should_care") or []),
         source_url=_source_url(src0, trial),
         audience=row.get("audience") or ['broad_oncology', 'radiation_oncology'],
-        conference_source=s.get("conference_source") or "",
+        conference_source=meeting_name(s),
         care_team_rows=list(s.get("care_team_rows") or []),
         supporting_paper=_supporting_paper(s),
     )
@@ -273,7 +288,7 @@ def fetch_for_user(
             population=s.get("population") or "",
             tags=list(s.get("who_should_care") or []),
             source_url=_source_url(src0, trial),
-            conference_source=s.get("conference_source") or "",
+            conference_source=meeting_name(s),
             care_team_rows=list(s.get("care_team_rows") or []),
             supporting_paper=_supporting_paper(s),
         )

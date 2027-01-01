@@ -2054,6 +2054,44 @@
         document.getElementById('wrapClose').addEventListener('click', function () { dlg.close(); });
         dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
         dlg.addEventListener('close', function () { vid.pause(); });
+        // Count plays. Everyone is counted anonymously in page_views, like /carcinos-pageview.js
+        // (that file sets the visitor number and skips bots, so without it nothing is counted).
+        // Members we can recognize (signed in, or from their own email link) are also saved by name.
+        var params = new URLSearchParams(location.search), emailId = params.get('u') || '';
+        if (emailId) {   // keep the member's personal id out of the address bar
+          params.delete('u');
+          try { history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash); } catch (e) {}
+        }
+        var get = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+        var post = function (fn, body) {
+          fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
+            method: 'POST', keepalive: true,
+            headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          }).catch(function () {});
+        };
+        var counted = {};
+        var count = function (step, path) {
+          if (counted[step] || location.hostname === 'localhost') return;
+          counted[step] = true;
+          var tries = 0;
+          var send = function () {
+            try {
+              if (navigator.webdriver) return;
+              var who = get('carcinos-visitor-v1'), v = get('carcinos-visit-v1') || {}, s = get('carcinos-auth');
+              if (!who) { if (++tries < 15) setTimeout(send, 1000); return; }   // page still loading
+              if (s && s.currentSession) s = s.currentSession;
+              var signedIn = s && s.access_token && s.user && s.user.id;
+              post('record_page_view', { p_path: path, p_source: v.source || 'direct', p_medium: v.medium || null,
+                p_campaign: v.campaign || null, p_visitor: who, p_member: !!signedIn });
+              var member = signedIn || emailId;
+              if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(member)) post('record_video_watch', { p_event: step, p_uid: member });
+            } catch (e) {}
+          };
+          setTimeout(send, 1000);
+        };
+        vid.addEventListener('playing', function () { count('started', '/video/2026-wrapped/'); });
+        vid.addEventListener('ended', function () { count('finished', '/video/2026-wrapped/finished/'); });
         if (/[?&]wrap=1\b/.test(location.search)) play();   // carcino-s.com/?wrap=1 opens the video directly
       }
       // Keep the headline clear of the bar, however many lines the bar takes.

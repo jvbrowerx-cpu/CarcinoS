@@ -155,6 +155,15 @@
     </div>
   </div>
 
+  <div class="card" id="videoCard">
+    <h2 class="h">2026 wrapped video: who watched</h2>
+    <p class="sub" id="videoSub">Members who were signed in, or who came from their own New Year email. Everyone else is counted without a name under "Most viewed pages".</p>
+    <div class="tbl-wrap" style="max-height:420px;overflow:auto;"><table>
+      <thead><tr><th>Member</th><th>First watched</th><th>Last watched</th><th class="num">Times</th><th>Watched to the end</th></tr></thead>
+      <tbody id="videoRows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+    </table></div>
+  </div>
+
   <div class="card">
     <div class="top">
       <div><h2 class="h">Members</h2><p class="sub">Name from their profile, or email if no name was entered</p></div>
@@ -399,8 +408,9 @@
   var PAGE_NAMES = { '/': 'Home', '/this-week/': 'This Week', '/archive/': 'Archive', '/about/': 'About',
     '/s/': 'Shared card', '/share/': 'Share page', '/invite/': 'Invite', '/join/': 'Join', '/settings/': 'Settings',
     '/education/': 'Education', '/privacy/': 'Privacy', '/tos/': 'Terms', '/disclaimer/': 'Disclaimer',
-    '/unsubscribe/': 'Unsubscribe', '/reset-password/': 'Reset password' };
-  var TRAFFIC_SRC = { 'email|digest': 'Weekly email', 'email|': 'Email (webmail)', 'direct|': 'Direct or unknown',
+    '/unsubscribe/': 'Unsubscribe', '/reset-password/': 'Reset password', '/feedback/': 'Feedback',
+    '/video/2026-wrapped/': '2026 wrapped: started', '/video/2026-wrapped/finished/': '2026 wrapped: finished' };
+  var TRAFFIC_SRC = { 'email|digest': 'Weekly email', 'email|newyear': 'New Year email', 'email|': 'Email (webmail)', 'direct|': 'Direct or unknown',
     'share|card': 'Shared card link', 'linkedin|': 'LinkedIn', 'google|': 'Google', 'twitter|': 'X / Twitter',
     'instagram|': 'Instagram', 'facebook|': 'Facebook', 'sdn|': 'Student Doctor Network' };
   function pageName(p) {
@@ -468,8 +478,21 @@
     });
   }
 
+  function loadVideo() {
+    rpc('analytics_video_watchers').then(function (rows) {
+      rows = rows || [];
+      $('videoRows').innerHTML = rows.length ? rows.map(function (r) {
+        return '<tr><td style="font-weight:600">' + esc(r.display_name) + '</td><td class="muted">' + esc(fmtTime(r.first_at)) + '</td><td class="muted">' + esc(fmtTime(r.last_at)) +
+          '</td><td class="num">' + n(r.times) + '</td><td>' + (r.finished ? 'Yes' : '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="empty">No named members have watched yet.</td></tr>';
+    }).catch(function (e) {
+      $('videoRows').innerHTML = '<tr><td colspan="5" class="empty">' + esc('Could not load: ' + ((e && e.message) || e)) + '</td></tr>';
+    });
+  }
+
   function loadAll() {
     loadTraffic();
+    loadVideo();
     loadSources();
     showStatus('Loading…');
     var d = days || null;
